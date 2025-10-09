@@ -7,10 +7,13 @@ import numpy as np
 import re
 
 
-import ssl
-import urllib
-import urllib.request
-import shutil
+# import ssl
+# import urllib
+# import urllib.request
+# import shutil
+import wget
+import scipy
+import glob
 
 
 def ConvertDict(Config, verb):
@@ -381,7 +384,34 @@ def get_spectra_saveset(indata, verb=0):
     #
     # return out_spectra, nc_data
 
+def get_FISM_results(archive, ydoy, remURL, verb):
 
+    syear = str(ydoy.year)
+    strydoy = ydoy.strftime("%Y%j")
+
+    savfiles = glob.glob(os.path.join(archive, syear, 'FISM_60sec_'+strydoy+'*.sav'))
+    savfiles.sort()
+    nsav = len(savfiles)
+    # savefile = None
+    # savefile = retrieveSAVfile(archive, ydoy, remURL, verb)
+    if savfiles is None or nsav == 0:
+        if verb:
+            print(f"Retrieving file from remote site {remURL}")
+        savefile = retrieveSAVfile(archive, ydoy, remURL, verb)
+    else:
+        savefile = savfiles[-1]
+        if verb:
+            print(f"Using existing file {savefile}")
+
+    if not os.path.exists(savefile):
+        print(f"ERROR - Unable to find or download file {savefile}")
+        sys.exit(1)
+
+    savdata = scipy.io.readsav(savefile, python_dict=True)
+
+    savdata['savefile'] = savefile
+
+    return savdata
 
 
 def get_boundary(data_in, verb=0):
@@ -1476,7 +1506,8 @@ def put_spectra_fism2(solar_file, out_spectra, init_data, verb=0):
     for i in range(ni-1):
         newname += items[i]
 
-    newname += '_TLSM.'+items[-1]
+    # newname += '_TLSM.'+items[-1]
+    newname += '_TLSM_EOF.'+items[-1]
 
     outfile = os.path.join(indir, newname)
     if os.path.exists(outfile):
@@ -1535,6 +1566,11 @@ def put_spectra_fism2(solar_file, out_spectra, init_data, verb=0):
 
     varfis = ncdf.createVariable('fism2', (np.float32), (dim_wav2), zlib=1, complevel=5)
     varfis[:] = init_data['variables']['fism2']['values']
+    if 'msk_irradiance' in init_data['variables']:
+        eof = init_data['variables']['msk_irradiance']['values'] / init_data['variables']['fism2']['values']
+        vareof = ncdf.createVariable('EOF', (np.float32), [dim_lat, dim_lon, dim_wav2], zlib=1, complevel=5)
+        vareof[:,:,:] = eof
+
     varwave = ncdf.createVariable('Wavelengths', (np.float32), (dim_wav2), zlib=1, complevel=5)
     varwave[:] = init_data['variables']['Wavelengths']['values']
 
@@ -1594,7 +1630,9 @@ def write_spectra_saveset(out_spectra, init_data, tag, verb=0):
 
     #tempdata = (out_spectra[2:, :].transpose()).reshape([n_bins, nLat, nLon], order='C')
 
-
+    eof = None
+    if 'rebin_irrad' in init_data:
+        eof = msk_irradiance / init_data['rebin_irrad'][2:,:]
 
     # wavelengths = (start_wave + end_wave)/2.0
     # deltawave = (end_wave - start_wave)/2.0
@@ -1646,6 +1684,10 @@ def write_spectra_saveset(out_spectra, init_data, tag, verb=0):
 
     var = ncdf.createVariable('irradiance', (np.float64), [dim_min, dim_wav], zlib=True)
     var[:,:] = msk_irradiance[:,:]
+
+    if eof is not None:
+        var = ncdf.createVariable('EOF', (np.float64), [dim_min, dim_wav], zlib=True)
+        var[:,:] = eof[:,:]
 
     var = ncdf.createVariable('Start_wavelength', (np.float32), dim_wav, zlib=True)
     var[:] = wavelengths
@@ -1856,35 +1898,47 @@ def getFile(remurl, fout, key=None, usr=None):
     -------
     None
     """
-
-    gcontext = None
-
-    if re.search(r'https', remurl) is not None:
-        gcontext = ssl.SSLContext(ssl.PROTOCOL_TLS)
-
-    if usr is not None and key is not None:
-        # create a password manager
-        password_mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-
-        # Add the username and password.
-        # If we knew the realm, we could use it instead of None.
-        password_mgr.add_password(None, remurl, usr, key)
-
-        handler = urllib.request.HTTPBasicAuthHandler(password_mgr)
-        # create "opener" (OpenerDirector instance)
-        opener = urllib.request.build_opener(handler)
-
-        # Install the opener.
-        # Now all calls to urllib.request.urlopen use our opener.
-        urllib.request.install_opener(opener)
+    if os.path.exists(fout):
+        os.remove(fout)
 
     try:
-        with urllib.request.urlopen(remurl, context=gcontext) as response, open(fout, 'wb') as out_file:
-            shutil.copyfileobj(response, out_file)
+        file_name = wget.download(remurl, fout)
     except:
-        msg = f"ERROR - Unable to get content from {remurl}\n"
-        print(msg)
+        print(f"ERROR - Unable to get content from {remurl}\n")
         raise
+
+    return
+
+
+
+    # gcontext = None
+    #
+    # if re.search(r'https', remurl) is not None:
+    #     gcontext = ssl.SSLContext(ssl.PROTOCOL_TLS)
+    #
+    # if usr is not None and key is not None:
+    #     # create a password manager
+    #     password_mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+    #
+    #     # Add the username and password.
+    #     # If we knew the realm, we could use it instead of None.
+    #     password_mgr.add_password(None, remurl, usr, key)
+    #
+    #     handler = urllib.request.HTTPBasicAuthHandler(password_mgr)
+    #     # create "opener" (OpenerDirector instance)
+    #     opener = urllib.request.build_opener(handler)
+    #
+    #     # Install the opener.
+    #     # Now all calls to urllib.request.urlopen use our opener.
+    #     urllib.request.install_opener(opener)
+    #
+    # try:
+    #     with urllib.request.urlopen(remurl, context=gcontext) as response, open(fout, 'wb') as out_file:
+    #         shutil.copyfileobj(response, out_file)
+    # except:
+    #     msg = f"ERROR - Unable to get content from {remurl}\n"
+    #     print(msg)
+    #     raise
 
 
 def retrieveSAVfile(archive, ydoy, remURL, verb):
@@ -1907,7 +1961,6 @@ def retrieveSAVfile(archive, ydoy, remURL, verb):
         if re.search(pattern, line):
             filename = (((line.split('href="'))[1]).split('<')[0]).split('>')[-1]
             files.append(filename)
-            pass
 
     files.sort()
     fname = files[-1]
@@ -1935,47 +1988,177 @@ def getContent(remurl, key=None, usr=None, verb=0):
     -------
     content     Remote content
     """
-    content = None
-    gcontext = None
-
-    if re.search(r'https', remurl) is not None:
-        gcontext = ssl.SSLContext(ssl.PROTOCOL_TLS)
-
-    if usr is not None and key is not None:
-        # create a password manager
-        password_mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-
-        # Add the username and password.
-        # If we knew the realm, we could use it instead of None.
-        password_mgr.add_password(None, remurl, usr, key)
-
-        handler = urllib.request.HTTPBasicAuthHandler(password_mgr)
-        # create "opener" (OpenerDirector instance)
-        opener = urllib.request.build_opener(handler)
-
-        # Install the opener.
-        # Now all calls to urllib.request.urlopen use our opener.
-        urllib.request.install_opener(opener)
-
-    try:
-        f = urllib.request.urlopen(remurl, context=gcontext)
-    except:
-
-        try:
-            print(urllib.error.HTTPError)
-            print(urllib.error.HTTPError.reason())
-        except:
-            print("ERROR - Unable to retrieve content from " + remurl)
-            return None
-
-        return None
-
-    content = f.read().decode('utf-8')
-
-    return content
+    wcont = None
+    file_name = wget.download(remurl)
+    with open(file_name, 'r') as file:
+        wcont = file.read()
 
 
-def writeFISMNetCDF(outfile, indict, verb):
+    return wcont
+
+    # content = None
+    # gcontext = None
+    #
+    # if re.search(r'https', remurl) is not None:
+    #     gcontext = ssl.SSLContext(ssl.PROTOCOL_TLS)
+    #
+    # if usr is not None and key is not None:
+    #     # create a password manager
+    #     password_mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+    #
+    #     # Add the username and password.
+    #     # If we knew the realm, we could use it instead of None.
+    #     password_mgr.add_password(None, remurl, usr, key)
+    #
+    #     handler = urllib.request.HTTPBasicAuthHandler(password_mgr)
+    #     # create "opener" (OpenerDirector instance)
+    #     opener = urllib.request.build_opener(handler)
+    #
+    #     # Install the opener.
+    #     # Now all calls to urllib.request.urlopen use our opener.
+    #     urllib.request.install_opener(opener)
+    #
+    # try:
+    #     f = urllib.request.urlopen(remurl, context=gcontext)
+    # except:
+    #
+    #     try:
+    #         print(urllib.error.HTTPError)
+    #         print(urllib.error.HTTPError.reason())
+    #     except:
+    #         print("ERROR - Unable to retrieve content from " + remurl)
+    #         return None
+    #
+    #     return None
+    #
+    # content = f.read().decode('utf-8')
+    #
+    # return content
+
+
+
+def ConvertPar(ConDict, parName, type='float', verb=0):
+    if verb > 1:
+        print(f"Converting parameter {parName} to a list of floats")
+    lines = ConDict[parName].split("\n")
+    rList = []
+    for line in lines:
+        items = re.split(r'\s+', line)
+        for val in items:
+            if type == 'float':
+                rList.append(float(val))
+            elif type == 'int':
+                rList.append(int(val))
+            elif type == 'str':
+                rList.append(val)
+
+    return rList
+
+
+def writeFISMNetCDF(outfile, indict, gitm, waccmx, tlsm, verb):
+    if os.path.exists(outfile):
+        os.remove(outfile)
+
+    if verb:
+        print(f"INFO - Writing file {outfile}")
+
+
+    now = datetime.datetime.now()
+    compress = 'zlib'
+    ncdf = netCDF4.Dataset(outfile, 'w')#, format=netFormat)
+
+    # global attributes:
+    ncdf.Year_DOY = indict['ydoy']
+    ncdf.SecondOfDay = indict['sod']
+    ncdf.CreationTime = now.strftime("%Y-%m-%d %H:%M:%S.%f")
+    ncdf.Provider = 'JHU/APL'
+    if 'version' in indict:
+        ncdf.Version = indict['version']
+
+
+    latDim = ncdf.createDimension('nLat', len(indict['lat']))
+    lonDim = ncdf.createDimension('nLon', len(indict['lon']))
+
+    if 'msk_irradiance' in indict:
+        waveDim = ncdf.createDimension('nWave', len(indict['wavelength']))
+
+        varlat = ncdf.createVariable('Lat', (np.float32), (latDim), zlib=1, complevel=5)
+        varlon = ncdf.createVariable('Lon', (np.float32), (lonDim), zlib=1, complevel=5)
+        varwav = ncdf.createVariable('Wavelengths', (np.float32), (waveDim), zlib=1, complevel=5)
+        varirr = ncdf.createVariable('msk_irradiance', (np.float32), (latDim, lonDim, waveDim), zlib=1, complevel=5)
+        varsza = ncdf.createVariable('sza', (np.float32), (latDim, lonDim), zlib=1, complevel=5)
+        varise = ncdf.createVariable('iseclipse', (np.float32), (latDim, lonDim), zlib=1, complevel=5)
+        varfis = ncdf.createVariable('fism2', (np.float32), (waveDim), zlib=1, complevel=5)
+
+        varlat[:] = indict['lat']
+        varlon[:] = indict['lon']
+        varwav[:] = indict['wavelength']
+        varirr[:,:,:] = indict['msk_irradiance']
+        varsza[:,:] = indict['sza']
+        varise[:,:] = indict['iseclipse']
+        varfis[:] = indict['fism2']
+
+    if 'msk_irradiance_gitm' in gitm:
+        gitmGRP = ncdf.createGroup('euvac')
+        waveDim = gitmGRP.createDimension('nWave', len(gitm['start_wv']))
+
+        varirr = gitmGRP.createVariable('msk_irradiance_gitm', (np.float32), (latDim, lonDim, waveDim), zlib=1, complevel=5)
+        varstartW = gitmGRP.createVariable('Start_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+        varendW = gitmGRP.createVariable('End_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+
+        varirr[:,:,:] = gitm['msk_irradiance_gitm']
+        varstartW[:] = gitm['start_wv']
+        varendW[:] = gitm['end_wv']
+
+        if 'fism2_gitm' in gitm:
+            eof = gitm['msk_irradiance_gitm'] / gitm['fism2_gitm']
+            vareof = gitmGRP.createVariable('EOF', (np.float32), [latDim, lonDim, waveDim], zlib=1, complevel=5)
+            vareof[:, :, :] = eof
+
+
+    if 'msk_irradiance_tlsm' in tlsm:
+        tlsmGRP = ncdf.createGroup('sb_tgcm')
+        waveDim = tlsmGRP.createDimension('nWave', len(tlsm['start_wv']))
+
+        varirr = tlsmGRP.createVariable('msk_irradiance_tlsm', (np.float32), (latDim, lonDim, waveDim), zlib=1, complevel=5)
+        varstartW = tlsmGRP.createVariable('Start_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+        varendW = tlsmGRP.createVariable('End_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+
+        varirr[:,:,:] = tlsm['msk_irradiance_tlsm']
+        varstartW[:] = tlsm['start_wv']
+        varendW[:] = tlsm['end_wv']
+
+        if 'fism2_tlsm' in tlsm:
+            eof = tlsm['msk_irradiance_tlsm'] / tlsm['fism2_tlsm']
+            vareof = tlsmGRP.createVariable('EOF', (np.float32), [latDim, lonDim, waveDim], zlib=1, complevel=5)
+            vareof[:, :, :] = eof
+
+
+    if 'msk_irradiance_waccmx' in waccmx:
+        waccmxGRP = ncdf.createGroup('sb_waccm')
+        waveDim = waccmxGRP.createDimension('nWave', len(waccmx['start_wv']))
+
+        varirr = waccmxGRP.createVariable('msk_irradiance_waccmx', (np.float32), (latDim, lonDim, waveDim), zlib=1, complevel=5)
+        varstartW = waccmxGRP.createVariable('Start_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+        varendW = waccmxGRP.createVariable('End_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+
+        varirr[:,:,:] = waccmx['msk_irradiance_waccmx']
+        varstartW[:] = waccmx['start_wv']
+        varendW[:] = waccmx['end_wv']
+
+        if 'fism2_waccmx' in waccmx:
+            eof = waccmx['msk_irradiance_waccmx'] / waccmx['fism2_waccmx']
+            vareof = waccmxGRP.createVariable('EOF', (np.float32), [latDim, lonDim, waveDim], zlib=1, complevel=5)
+            vareof[:, :, :] = eof
+
+
+
+
+    ncdf.close()
+
+
+
+def writeFISMNetCDF_old(outfile, indict, verb):
     if os.path.exists(outfile):
         os.remove(outfile)
 
@@ -2031,16 +2214,81 @@ def writeFISMNetCDF(outfile, indict, verb):
         varwave = ncdf.createVariable('Wavelengths', (np.float32), (waveDim2), zlib=1, complevel=5)
 
 
+
         varlat[:] = indict['lat']
         varlon[:] = indict['lon']
         varstartW[:] = indict['start_wv']
         varendW[:] = indict['end_wv']
-        varirr[:,:,:] = indict['msk_irradiance_gitm']
+        varirr[:,:,:] = indict['msk_irradiance']
         varsza[:,:] = indict['sza']
         varise[:,:] = indict['iseclipse']
         varfis[:] = indict['fism2']
         varwave[:] = indict['wavelength']
 
+        if 'bin_fism2' in indict:
+            eof = indict['msk_irradiance_gitm'] / indict['bin_fism2']
+            vareof = ncdf.createVariable('EOF', (np.float32), [latDim, lonDim, waveDim], zlib=1, complevel=5)
+            vareof[:, :, :] = eof
+
+    elif 'msk_irradiance_waccmx' in indict:
+        waveDim = ncdf.createDimension('nWave', len(indict['start_wv']))
+        waveDim2 = ncdf.createDimension('nWave2', len(indict['fism2']))
+
+        varlat = ncdf.createVariable('Lat', (np.float32), (latDim), zlib=1, complevel=5)
+        varlon = ncdf.createVariable('Lon', (np.float32), (lonDim), zlib=1, complevel=5)
+        varstartW = ncdf.createVariable('Start_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+        varendW = ncdf.createVariable('End_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+        varirr = ncdf.createVariable('msk_irradiance_waccmx', (np.float32), (latDim, lonDim, waveDim), zlib=1, complevel=5)
+        varsza = ncdf.createVariable('sza', (np.float32), (latDim, lonDim), zlib=1, complevel=5)
+        varise = ncdf.createVariable('iseclipse', (np.float32), (latDim, lonDim), zlib=1, complevel=5)
+        varfis = ncdf.createVariable('fism2', (np.float32), (waveDim2), zlib=1, complevel=5)
+        varwave = ncdf.createVariable('Wavelengths', (np.float32), (waveDim2), zlib=1, complevel=5)
+
+
+        varlat[:] = indict['lat']
+        varlon[:] = indict['lon']
+        varstartW[:] = indict['start_wv']
+        varendW[:] = indict['end_wv']
+        varirr[:,:,:] = indict['msk_irradiance']
+        varsza[:,:] = indict['sza']
+        varise[:,:] = indict['iseclipse']
+        varfis[:] = indict['fism2']
+        varwave[:] = indict['wavelength']
+
+        if 'bin_fism2' in indict:
+            eof = indict['msk_irradiance_waccmx'] / indict['bin_fism2']
+            vareof = ncdf.createVariable('EOF', (np.float32), [latDim, lonDim, waveDim], zlib=1, complevel=5)
+            vareof[:, :, :] = eof
+
+    elif 'msk_irradiance_tlsm' in indict:
+        waveDim = ncdf.createDimension('nWave', len(indict['start_wv']))
+        waveDim2 = ncdf.createDimension('nWave2', len(indict['fism2']))
+
+        varlat = ncdf.createVariable('Lat', (np.float32), (latDim), zlib=1, complevel=5)
+        varlon = ncdf.createVariable('Lon', (np.float32), (lonDim), zlib=1, complevel=5)
+        varstartW = ncdf.createVariable('Start_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+        varendW = ncdf.createVariable('End_wavelength', (np.float32), (waveDim), zlib=1, complevel=5)
+        varirr = ncdf.createVariable('msk_irradiance_tlsm', (np.float32), (latDim, lonDim, waveDim), zlib=1, complevel=5)
+        varsza = ncdf.createVariable('sza', (np.float32), (latDim, lonDim), zlib=1, complevel=5)
+        varise = ncdf.createVariable('iseclipse', (np.float32), (latDim, lonDim), zlib=1, complevel=5)
+        varfis = ncdf.createVariable('fism2', (np.float32), (waveDim2), zlib=1, complevel=5)
+        varwave = ncdf.createVariable('Wavelengths', (np.float32), (waveDim2), zlib=1, complevel=5)
+
+
+        varlat[:] = indict['lat']
+        varlon[:] = indict['lon']
+        varstartW[:] = indict['start_wv']
+        varendW[:] = indict['end_wv']
+        varirr[:,:,:] = indict['msk_irradiance']
+        varsza[:,:] = indict['sza']
+        varise[:,:] = indict['iseclipse']
+        varfis[:] = indict['fism2']
+        varwave[:] = indict['wavelength']
+
+        if 'bin_fism2' in indict:
+            eof = indict['msk_irradiance_tlsm'] / indict['bin_fism2']
+            vareof = ncdf.createVariable('EOF', (np.float32), [latDim, lonDim, waveDim], zlib=1, complevel=5)
+            vareof[:, :, :] = eof
 
     else:
         print("ERROR - The passed dictionary with all data to be written to a file is unknown.")
