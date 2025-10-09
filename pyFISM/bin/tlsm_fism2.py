@@ -5,6 +5,7 @@ import sys
 
 import argparse
 import datetime
+import numpy as np
 
 
 _rpath_ = os.path.abspath(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
@@ -76,7 +77,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "-d","--indir",
         help="""Select input files directory""",
-        default=os.path.join(_rpath_,'input','aia_masks', '2024', '099_new2'),
+        #default=os.path.join(_rpath_,'input','aia_masks', '2024', '099_new2'),
+        default=os.path.join(_rpath_,'input','aia_masks', '2023', '287_new3'),
         type = str
     )
 

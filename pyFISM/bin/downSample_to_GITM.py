@@ -11,8 +11,7 @@ import glob
 
 import scipy.io
 
-import pycurl
-import configparser
+import yaml
 
 
 _rpath_ = os.path.abspath(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
@@ -89,11 +88,41 @@ def main(args):
         print(f"ERROR - Unable to find default config file {config}")
         sys.exit(1)
 
-    Config = configparser.ConfigParser()
-    Config.optionxform = str
-    Config.read(config)
 
-    ConDict = (utl.ConvertDict(Config, verb))['defaults']
+
+    fyaml = None
+    if config is None or config == '' or not os.path.exists(config):
+        _rpath_ = os.path.abspath(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+        fyaml = (os.path.basename(__file__)).replace('.py', '.yml')
+        fyaml = os.path.join(_rpath_, 'cfg', fyaml)
+        if verb:
+            print(f"INFO - Trying to use default confi file {fyaml}")
+
+        if not os.path.exists(fyaml):
+            print(f"ERROR - Unable to find default config file {fyaml}")
+            sys.exit(1)
+    else:
+        fyaml = config
+
+
+    ConDict = None
+    if fyaml is not None and os.path.exists(fyaml):
+        with open(fyaml, 'r') as file:
+            try:
+                ConDict = (yaml.safe_load(file))['defaults']
+            except:
+                print(f"ERROR - Unable to read config file {fyaml}")
+                sys.exit(1)
+    else:
+        print(f"ERROR - Unable to find config file {fyaml}. Unable to proceed.")
+        sys.exit(1)
+
+
+    # Config = configparser.ConfigParser()
+    # Config.optionxform = str
+    # Config.read(config)
+    #
+    # ConDict = (utl.ConvertDict(Config, verb))['defaults']
     if archive == '':
         archive = ConDict['archive']
 
@@ -111,12 +140,21 @@ def main(args):
     betsFUV = scipy.io.readsav(os.path.join(archive, best_primary_proxy_fuv), python_dict=True)
 
 
-    start_wv = ConvertPar(ConDict, 'start_wv', 'float', verb)
-    end_wv = ConvertPar(ConDict, 'end_wv', 'float', verb)
+    # start_wv = ConvertPar(ConDict, 'start_wv', 'float', verb)
+    # end_wv = ConvertPar(ConDict, 'end_wv', 'float', verb)
+
+    start_wv = np.sort(ConDict['start_wv'])
+    end_wv = np.sort(ConDict['end_wv'])
+
+    # changed on Feb 11, 2025 on Sebastijan request to sort wavelengths
+
+    # start_wv = np.sort(ConvertPar(ConDict, 'start_wv', 'float', verb))
+    # end_wv = np.sort(ConvertPar(ConDict, 'end_wv', 'float', verb))
 
     ngitmbins = len(start_wv)
 
-    names = ConvertPar(ConDict, 'paramNames', 'str', verb)
+    #names = ConvertPar(ConDict, 'paramNames', 'str', verb)
+    names = ConDict['paramNames']
     n_names = len(names)
 
     if not os.path.exists(archive):
@@ -203,6 +241,7 @@ def main(args):
     # Read (or first get) IDL saveset file
     fism_res = get_FISM_results(archive, ydoy, rootURL, verb)
 
+    _rpath_ = os.path.abspath(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
     ##########################################################################
     #
@@ -211,6 +250,7 @@ def main(args):
 
     # read input solar spectra.
     spectra1 = utl.get_spectra_saveset(fism_res, verb)
+    fism_res['spectra1'] = spectra1
 
     if spectra1 is None:
         sys.exit(1)
@@ -226,8 +266,24 @@ def main(args):
     # rebin based on selected binning scheme.
     out_spectra = utl.rebin(bin_file, in_spectra, _rpath_, verb)
 
+    ishape = fism_res['irradiance'].shape
+
+    fact = 10.0
+    prebin_irr = np.zeros((ishape[0]+2, ishape[1]), dtype=np.float64)
+    prebin_irr[0,:] = fism_res['wavelength']*fact
+    prebin_irr[1, 0:-1] = fism_res['wavelength'][1:]*fact
+    prebin_irr[1, -1] = (fism_res['wavelength'][-1] + (fism_res['wavelength'][-1] - fism_res['wavelength'][-2]))*fact
+    prebin_irr[2:,:] = fism_res['irradiance']
+    prespect2 = utl.hi_to_nm(prebin_irr, _rpath_, verb)
+    in_prespect = utl.nm_to_hs(prespect2, _rpath_, verb)
+
+    #fism_res['rebin_irrad'] = utl.rebin(bin_file, in_prespect, _rpath_, verb)
+
     # output
     utl.write_spectra_saveset(out_spectra, fism_res, 'TLSM', verb)
+
+    if 'rebin_irrad' in fism_res:
+        del  fism_res['rebin_irrad']
 
     ##########################################################################
     #
@@ -272,8 +328,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "-D","--yd",
         help="""YearDOY in the for YYYYDDD (e.g. 2023287)""",
-        #default='2023287',
-        default='2024097',
+        default='2023287',
+        #default='2024097',
+        dest='yd',
         type = str
     )
 
@@ -291,7 +348,7 @@ if __name__ == "__main__":
         "-C", "--config",
         help="""Configuration file""",
         required=False,
-        default=os.path.join(_rpath_, 'config', 'fism_for_eclipse.config'),
+        default=os.path.join(_rpath_, 'cfg', 'fism_for_eclipse.yml'),
         type = str
     )
 
