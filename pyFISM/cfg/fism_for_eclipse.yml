@@ -1,6 +1,8 @@
+# Bin start/end entries are paired; do not sort the two arrays independently.
+# GITM bins use nm; WACCMX and TLSM bins use Angstrom.
 defaults:
-  archive: "/Users/romeog1/BOX/eclipse/FISM_Archive"
-  rootdir: "/Users/romeog1/BOX/eclipse/"
+  archive: "./FISM_Archive"
+  rootdir: "."
   rootURL: 'https://lasp.colorado.edu/eve/data_access/eve_data/fism/flare_hr_data/'
   best_primary_proxy: 'best_primary_proxy.sav'
   best_primary_proxy_fuv: 'best_primary_proxy_fuv.sav'

@@ -1,48 +1,53 @@
-# -*- coding: utf-8 -*-
-"""
-Created on Fri Mar 10 21:30:55 2023
+"""Combine pyEclipse wavelength maps into timestamped FISM2 mask inputs."""
+from collections import defaultdict
+from pathlib import Path
 
-@author: sebastijan.mrak@colorado.edu
-"""
-
-import xarray as xr
-import os, glob
 import numpy as np
-from dateutil import parser
-import subprocess, platform
+import xarray as xr
 
-def main(folder, altkm:int, odir=None):
-    files = np.unique(np.array(sorted(glob.glob(folder + f"*{altkm}km*_1.nc"))))
-    file_dates = np.array([parser.parse(os.path.split(f)[1][:14]) for f in files])
-    if odir is None:
-        odir = folder + 'fism2_input' + os.sep
-    if not os.path.exists(odir):
-        if platform.system() in ('Linux', 'darwin'):
-            subprocess.call(f'mkdir -p "{odir}"', shell=True)
-        else:
-            subprocess.call(f'mkdir "{odir}"', shell=True)
-    for idf, d in enumerate(file_dates):
-        print (f'{idf+1}/{files.size},  {d}')
-        idt = np.isin(file_dates, d)
-        tmp = files[idt]
-        X = xr.Dataset()
-        ofn = odir + f"{os.path.split(files[idf])[1][:20]}_alleof.nc"
 
-        for iff, f in enumerate(tmp):
-            if iff == 0:
-                X['glon'] = xr.open_dataset(f).glon.values
-                X['glat'] = xr.open_dataset(f).glat.values
-                X['sza'] = (['glat', 'glon'], xr.open_dataset(f).sza.values)
-            X[str(xr.open_dataset(f).wl.values)] = (['glat', 'glon'], xr.open_dataset(f).of.values)
-        X.to_netcdf(ofn)
-        
-if __name__ == '__main__':
+def main(folder, altkm: int, odir=None):
+    folder = Path(folder).expanduser()
+    output = Path(odir).expanduser() if odir else folder / "fism2_input"
+    grouped = defaultdict(list)
+    for path in sorted(folder.glob(f"*_{altkm}km*_1.nc")):
+        grouped[path.name.split("_")[0]].append(path)
+    if not grouped:
+        raise FileNotFoundError(f"No masks at {altkm} km in {folder}")
+    output.mkdir(parents=True, exist_ok=True)
+    for stamp, files in sorted(grouped.items()):
+        target = output / f"{stamp}_{altkm}km_alleof.nc"
+        # Preserve the main checkout's existing skip-if-present behavior.
+        if target.exists():
+            continue
+        result = None
+        for path in files:
+            with xr.open_dataset(path) as source:
+                lon, lat = source.glon.values, source.glat.values
+                sza = source.sza.transpose("glat", "glon").values
+                if result is None:
+                    result = xr.Dataset(coords={"glon": lon, "glat": lat})
+                    result["sza"] = (("glat", "glon"), sza)
+                elif (not np.array_equal(result.glon.values, lon)
+                      or not np.array_equal(result.glat.values, lat)
+                      or not np.allclose(result.sza.values, sza, equal_nan=True)):
+                    raise ValueError(f"Inconsistent grid or solar zenith angles in {path}")
+                channel = str(source.wl.item())
+                if channel.endswith(".0"):
+                    channel = channel[:-2]
+                if channel in result:
+                    raise ValueError(f"Duplicate channel {channel} for {stamp}")
+                result[channel] = (("glat", "glon"), source.of.transpose("glat", "glon").values)
+        result.to_netcdf(target)
+        result.close()
+        print(target)
+
+
+if __name__ == "__main__":
     from argparse import ArgumentParser
-    p = ArgumentParser()
-    p.add_argument('folder', help='Input folder', type=str)
-    p.add_argument('--altkm', type=int, help='Height of the masks, Defaul=150km', default=150)
-    p.add_argument('--odir', type=str, help='Path to output directory', default=None)
-    
-    P = p.parse_args()
-    
-    main(P.folder, P.altkm, P.odir)
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("folder")
+    parser.add_argument("--altkm", type=int, default=150)
+    parser.add_argument("--odir", default=None)
+    args = parser.parse_args()
+    main(args.folder, args.altkm, args.odir)

@@ -120,3 +120,11 @@ Mrak, S., Zhu, Q., Deng, Y., Dammasch, I. E., Dominique, M., Hairston, M. R., Ni
 [d] Hairston et al. (2018), Doi:10.1029/2018GL077381    
 [1] https://www.petermeadows.com/html/parallactic.html    
 [2] https://github.com/aldebaran1/pyEclipse/py-lapse.git    
+
+### FISM2 eclipse spectra
+
+The FISM2 pipeline downloads daily spectra, maps wavelength-dependent eclipse
+masks onto all 1,900 FISM2 channels, and integrates configurable GITM/EUVAC,
+TLSM and WACCMX bins into grouped NetCDF output. See [the FISM2 guide](docs/FISM2.md)
+for installation, commands, proxy mapping, units and changes relative to
+historical archive products.

@@ -14,5 +14,8 @@ setup(name='pyEclipse',
       author='Sebastijan Mrak',
       url='https://github.com/aldebaran1/pyEclipse.git',
       install_requires=['numpy', 'scipy', 'pyEphem', 'futures3', 'sunpy', 'zeep', 'lxml', 'drms', 'wget'],
-      packages=['eclipse']
+      packages=['eclipse', 'pyFISM'],
+      package_data={'pyFISM': ['cfg/*.yml']},
+      extras_require={'fism2': ['netCDF4', 'PyYAML', 'xarray']},
+      entry_points={'console_scripts': ['fism-for-eclipse=pyFISM.cli:main']}
 )
