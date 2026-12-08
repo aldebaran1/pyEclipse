@@ -3,8 +3,9 @@
 The FISM2 addition imports the `gromeonimo/pyEclipse` history through
 `de10a99`, including the processing changes in the supplied Downloads
 working copy. The supported pipeline is now in `pyFISM.fism2` and
-`pyFISM.cli`; the historical `pyFISM/bin/fism_for_eclipse.py` entry point
-still works. Auxiliary TLSM conversion scripts and their reference inputs
+`pyFISM.cli`; the master script is `fism_for_eclipse.py` at the repository root.
+The importable packages live in `src/eclipse/` and `src/pyFISM/`; the
+public import names `eclipse` and `pyFISM` are unchanged. Auxiliary TLSM conversion scripts and their reference inputs
 are retained from that branch.
 
 ## Install and inputs
@@ -12,7 +13,7 @@ are retained from that branch.
 From the repository root:
 
 ```sh
-python -m pip install '.[fism2]'
+python -m pip install -e '.[fism2]'
 ```
 
 The FISM pipeline needs NumPy, SciPy, netCDF4 and PyYAML. Combining the
@@ -47,13 +48,13 @@ python mask_to_fism2_input.py /path/to/masks --altkm 150 --odir /path/to/combine
 Download a day without processing masks:
 
 ```sh
-python pyFISM/bin/fism_for_eclipse.py --yd 2024099 --archive /path/to/FISM_Archive --download-only
+python fism_for_eclipse.py --yd 2024099 --archive /path/to/FISM_Archive --download-only
 ```
 
 Process a day, or select a time with `-T 1800` / `-T 18:00`:
 
 ```sh
-python pyFISM/bin/fism_for_eclipse.py --yd 20240408 \
+python fism_for_eclipse.py --yd 20240408 \
   --archive /path/to/FISM_Archive --msk_dir /path/to/combined \
   --outdir /path/to/output
 ```
@@ -65,7 +66,10 @@ uses the first sample at or after the mask time, within 60 seconds (some
 filtered to the requested day. Multiple altitudes at the same timestamp
 must be processed separately.
 
-The installed command is `fism-for-eclipse`; `python -m pyFISM.cli` also works.
+After installation, the command is `fism-for-eclipse`; `python -m pyFISM.cli`
+also works. The root script adds its adjacent `src/` directory to the import
+path, so `python /path/to/pyEclipse/fism_for_eclipse.py ...` can run directly
+from any working directory when the FISM2 dependencies are available.
 Default filenames are `FISM_MASKED_YYYYMMDD_HHMMSS.nc4`; use
 `--prefix FISM2_MASKED` for the newer Downloads naming convention.
 Existing outputs require explicit `--overwrite`.
@@ -81,7 +85,7 @@ Missing UV channels fall back to 304 Å, or 1600 Å for missing 1700 Å.
 Core masks absent from the map produce an error instead of silently zeroing
 part of the spectrum. The exact map is written as `ProxyChannel`.
 
-Edit `pyFISM/cfg/fism_for_eclipse.yml`, or pass a copy via `--config`.
+Edit `src/pyFISM/cfg/fism_for_eclipse.yml`, or pass a copy via `--config`.
 Each start is paired with the end at the **same index**. Input order,
 overlaps and duplicates are preserved. `start_wv`/`end_wv` use nm;
 `waccmx_*` and `tlsm_*` use Angstrom and are converted to nm.
@@ -145,7 +149,7 @@ Results are intentionally not bit-identical to every historical output:
 - Missing proxy channels now use documented fallbacks or fail clearly,
   rather than silently imposing zero or unattenuated irradiance.
 
-Legacy auxiliary scripts under `pyFISM/bin` are retained for historical use;
+Legacy auxiliary scripts under `src/pyFISM/bin` are retained for historical use;
 the validation here covers the supported eclipse CLI and reusable API.
 
 Run automated checks with `python -m pytest -q` from the repository root.

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Compatibility entry point; also available as `fism-for-eclipse`."""
+"""Generate FISM_MASKED_*.nc4 eclipse spectra; run from any directory."""
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 from pyFISM.cli import main
 from pyFISM.fism2 import download_fism2, load_fism2
 

@@ -50,7 +50,11 @@ The model takes into acount the altitude of an observer and a horizon, which als
 
 ### Setup
 Install the software framework  
-`python setup.py install`
+`python -m pip install -e '.[fism2]'`
+
+The core packages are in `src/eclipse/` and `src/pyFISM/`. Install the project
+once before running the eclipse scripts from this checkout. The FISM2 master
+script is `fism_for_eclipse.py` in the repository root.
 
 Import the functionalities in your python codes as   
 `from eclipse import utils,eio`
