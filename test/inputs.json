@@ -1,0 +1,17 @@
+{
+  "2024/FISM_60sec_2024099_v02_01.sav": {
+    "box_relative_path": "FISM_Archive/2024/FISM_60sec_2024099_v02_01.sav",
+    "bytes": 17685376,
+    "sha256": "f0594f05d100e80734edd07d04595b597b0c505f98a306ff95fa4a1706558a17"
+  },
+  "20240408180000_150km_alleof.nc": {
+    "box_relative_path": "Eclipse_20240408/mask/fism2-input/20240408180000_150km_alleof.nc",
+    "bytes": 5720624,
+    "sha256": "ce6fde06d73d7807735dc81ed283a41901e53c09a518e3029d12119e29c2e248"
+  },
+  "best_primary_proxy.sav": {
+    "box_relative_path": "FISM_Archive/best_primary_proxy.sav",
+    "bytes": 13380,
+    "sha256": "9816a7ade5acaaedd95a8f9e37ff8d31e76db0cdb5daec2d87d1cb855405cdb6"
+  }
+}

@@ -1,3 +1,5 @@
 include fism_for_eclipse.py mask_to_fism2_input.py pytest.ini
 recursive-include tests *.py
 recursive-include docs *.md
+recursive-include test *.py *.md *.json *.sav *.nc
+prune test/output

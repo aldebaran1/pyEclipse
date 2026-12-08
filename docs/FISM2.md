@@ -162,3 +162,11 @@ The regression suite contains 15 passing tests, including downloader cache,
 failed-download cleanup, time selection, proxy mapping, paired bins, NetCDF
 output, and mask collection. Downloader network behavior is mocked in tests;
 the real-data run used the existing daily SAV cache.
+
+## Included offline example
+
+The repository's [`test/` scenario](../test/README.md) includes a daily FISM2
+SAV, a consolidated 150-km EOF mask for 2024-04-08 18:00 UTC, and the required
+proxy calibration copied from Box. Run `python test/run_fism2_example.py`
+from the repository root to produce and validate
+`test/output/FISM_MASKED_20240408_180000.nc4` without network access.
