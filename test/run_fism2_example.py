@@ -66,7 +66,7 @@ def main():
         command = [sys.executable, str(ROOT / 'fism_for_eclipse.py'),
                    '--yd', '20240408', '--archive', str(HERE),
                    '--msk_fl', str(HERE / '20240408180000_150km_alleof.nc'),
-                   '--config', str(ROOT / 'src/pyFISM/cfg/fism_for_eclipse.yml'),
+                   '--config', str(ROOT / 'src/fism/cfg/fism_for_eclipse.yml'),
                    '--outdir', str(output_dir), '-V', '1']
         if args.overwrite:
             command.append('--overwrite')

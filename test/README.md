@@ -25,10 +25,12 @@ to save elsewhere.
 | --- | --- | --- |
 | `2024/FISM_60sec_2024099_v02_01.sav` | Complete daily FISM2 spectra; the `2024/` subfolder matches the CLI cache layout | `FISM_Archive/2024/FISM_60sec_2024099_v02_01.sav` |
 | `20240408180000_150km_alleof.nc` | Consolidated wavelength-dependent remaining-irradiance fractions and solar zenith angles | `Eclipse_20240408/mask/fism2-input/20240408180000_150km_alleof.nc` |
-| `best_primary_proxy.sav` | Required EVE-to-telescope proxy calibration | `FISM_Archive/best_primary_proxy.sav` |
 
 `inputs.json` records the original paths, file sizes and SHA-256 checksums.
-The FUV proxy calibration is not required by the current processing pipeline.
+Proxy calibration files are bundled in `src/fism/input/` and installed with
+the software package; they are not test inputs. The CLI resolves relative
+proxy filenames there, or accepts an absolute calibration path in the YAML
+configuration. The FUV proxy calibration is not required by the current pipeline.
 
 The output contains the full masked spectrum at the root and the `euvac`,
 `sb_tgcm`, and `sb_waccm` groups with 59, 37, and 24 bins, respectively.

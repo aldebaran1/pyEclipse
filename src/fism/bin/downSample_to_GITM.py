@@ -136,8 +136,8 @@ def main(args):
     # EUV/EVE
     best_primary_proxy = ConDict['best_primary_proxy']
     best_primary_proxy_fuv = ConDict['best_primary_proxy_fuv']
-    bestpp = scipy.io.readsav(os.path.join(archive, best_primary_proxy), python_dict=True)
-    betsFUV = scipy.io.readsav(os.path.join(archive, best_primary_proxy_fuv), python_dict=True)
+    bestpp = scipy.io.readsav(os.path.join(_rpath_, 'input', best_primary_proxy), python_dict=True)
+    betsFUV = scipy.io.readsav(os.path.join(_rpath_, 'input', best_primary_proxy_fuv), python_dict=True)
 
 
     # start_wv = ConvertPar(ConDict, 'start_wv', 'float', verb)

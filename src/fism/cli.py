@@ -68,7 +68,9 @@ def main(args=None):
         for target in targets:
             if target.exists() and not args.overwrite:
                 raise FileExistsError(f"{target} already exists; choose another output directory or --overwrite")
-        proxy_path = archive / config["best_primary_proxy"]
+        proxy_path = Path(config["best_primary_proxy"]).expanduser()
+        if not proxy_path.is_absolute():
+            proxy_path = Path(__file__).parent / "input" / proxy_path
         tags = readsav(str(proxy_path), python_dict=True)["best_primary_tag"]
         data = load_fism2(download_fism2(archive, date, root_url))
         bins = configured_bins(config)

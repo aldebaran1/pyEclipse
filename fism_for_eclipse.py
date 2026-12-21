@@ -4,8 +4,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-from pyFISM.cli import main
-from pyFISM.fism2 import download_fism2, load_fism2
+from fism.cli import main
+from fism.fism2 import download_fism2, load_fism2
 
 
 def get_FISM_results(archive, ydoy, remURL, verb=0):

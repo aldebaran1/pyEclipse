@@ -4,6 +4,7 @@ defaults:
   archive: "./FISM_Archive"
   rootdir: "."
   rootURL: 'https://lasp.colorado.edu/eve/data_access/eve_data/fism/flare_hr_data/'
+  # Relative calibration filenames resolve within the installed fism/input directory.
   best_primary_proxy: 'best_primary_proxy.sav'
   best_primary_proxy_fuv: 'best_primary_proxy_fuv.sav'
   start_wv: [

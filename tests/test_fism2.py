@@ -6,8 +6,8 @@ import netCDF4
 import numpy as np
 import pytest
 
-from pyFISM import fism2
-from pyFISM.cli import select_masks
+from fism import fism2
+from fism.cli import select_masks
 
 
 @pytest.mark.parametrize('date', ['2024099', '20240408'])

@@ -16,7 +16,7 @@ setup(name='pyEclipse',
       install_requires=['numpy', 'scipy', 'pyEphem', 'futures3', 'sunpy', 'zeep', 'lxml', 'drms', 'wget'],
       package_dir={'': 'src'},
       packages=find_packages(where='src'),
-      package_data={'pyFISM': ['cfg/*.yml', 'config/*.config', 'input/*', 'bin/*.py']},
+      package_data={'fism': ['cfg/*.yml', 'config/*.config', 'input/*', 'bin/*.py']},
       extras_require={'fism2': ['netCDF4', 'PyYAML', 'xarray']},
-      entry_points={'console_scripts': ['fism-for-eclipse=pyFISM.cli:main']}
+      entry_points={'console_scripts': ['fism-for-eclipse=fism.cli:main']}
 )
