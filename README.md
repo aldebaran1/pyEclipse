@@ -50,7 +50,7 @@ The model takes into acount the altitude of an observer and a horizon, which als
 
 ### Setup
 Install the software framework  
-`python -m pip install -e '.[fism2]'`
+`python -m pip install -e .`
 
 The core packages are in `src/eclipse/` and `src/fism/`. Install the project
 once before running the eclipse scripts from this checkout. The FISM2 master
@@ -128,7 +128,7 @@ Python API and CLI are in `src/fism/fism2.py` and `src/fism/cli.py`.
 From the repository root, install the package and run the included offline scenario:
 
 ```sh
-python -m pip install -e '.[fism2]'
+python -m pip install -e .
 python test/run_fism2_example.py --overwrite
 ```
 
@@ -161,11 +161,11 @@ output. The next sections describe preparation, configuration, and output units.
 From the repository root:
 
 ```sh
-python -m pip install -e '.[fism2]'
+python -m pip install -e .
 ```
 
-The FISM pipeline needs NumPy, SciPy, netCDF4 and PyYAML. Combining the
-individual pyEclipse masks also needs xarray. It can run from this checkout
+The standard installation includes the FISM2 dependencies: NumPy, SciPy,
+netCDF4, PyYAML, and xarray. It can run from this checkout
 without importing the solar-image dependencies in `eclipse`.
 
 Supply:

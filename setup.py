@@ -13,10 +13,10 @@ setup(name='pyEclipse',
       description='Software framework for computation of solar eclipses on the Earth.',
       author='Sebastijan Mrak',
       url='https://github.com/aldebaran1/pyEclipse.git',
-      install_requires=['numpy', 'scipy', 'pyEphem', 'futures3', 'sunpy', 'zeep', 'lxml', 'drms', 'wget'],
+      install_requires=['numpy', 'scipy', 'pyEphem', 'futures3', 'sunpy', 'zeep', 'lxml', 'drms', 'wget',
+                        'netCDF4', 'PyYAML', 'xarray'],
       package_dir={'': 'src'},
       packages=find_packages(where='src'),
       package_data={'fism': ['cfg/*.yml', 'config/*.config', 'input/*', 'bin/*.py']},
-      extras_require={'fism2': ['netCDF4', 'PyYAML', 'xarray']},
       entry_points={'console_scripts': ['fism-for-eclipse=fism.cli:main']}
 )

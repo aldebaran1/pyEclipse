@@ -14,7 +14,7 @@ The script also works when invoked by its absolute path from another directory.
 It uses the same Python interpreter to run the root `fism_for_eclipse.py` CLI,
 checks input checksums, and validates the resulting spectra and binned products.
 No Box mount or network access is needed after these files have been copied.
-If dependencies are missing, install the project with `python -m pip install -e '.[fism2]'`.
+If dependencies are missing, install the project with `python -m pip install -e .`.
 
 The output is `test/output/FISM_MASKED_20240408_180000.nc4` (about 45 MiB).
 The calculation temporarily uses roughly 1 GiB of RAM. Generated files are
