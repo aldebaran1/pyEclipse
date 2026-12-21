@@ -208,6 +208,7 @@ def parallactic_angle(sazm, sdec, salt, glat):
     numerator = np.sin(np.radians(glat)) - (np.sin(sdec)*np.cos(zd))
     denominator = np.cos(sdec) * np.sin(zd)
     coseta = numerator / denominator
+    # Correct for rounding error
     if coseta > 1.00 and coseta <= 1.001:
         coseta = 1.0
     elif coseta > 1.001:
@@ -353,6 +354,7 @@ def mask_sdo_ephem(T, glon, glat, ghgt, x0, y0, imsdo, pixscale, use_parallactic
         azm = azimuth(sazm, selv, mazm, melv)
         # Rotation of the moon if ~100x faster than rotation of the Sun for the parallactinc angle
         # ndimage.rotate(imsdo, np.rad2deg(eta), reshape=False) --- takes about 3seconds to compute
+        
         mx0, my0 = rotate(sep, azm+eta, 0.0, 0.0)
         mmask = moon_mask(imsdo.shape[0], mx0*pixscale + x0, my0*pixscale + y0, np.round(moon.radius, 8)*pixscale)
         mask = np.multiply(hmask, mmask)
@@ -373,7 +375,16 @@ def eof_time(t0, t1, glon, glat, ghgt, srad_fact=1, dm=10, ds=0, mode='ephem'):
 #            if mode == 'novas':
 #                OF[i, sf] = eclipse_geo_novas(T, glon=glon, glat=glat, ghgt=ghgt, srad_fact=srad_factor)
 #            else:
-            OF[i, sf] = mask_geo_ephem(T, glon=glon, glat=glat, ghgt=ghgt, srad_fact=srad_factor)
+            if isinstance(glon, np.ndarray):
+                if np.logical_and(np.isfinite(glon[i]),np.isfinite(glat[i])):
+                    OF[i, sf] = mask_geo_ephem(T, glon=glon[i], glat=glat[i], ghgt=ghgt, srad_fact=srad_factor)
+                else:
+                    OF[i, sf] = np.nan
+            else:
+                if np.logical_and(np.isfinite(glon),np.isfinite(glat)):
+                    OF[i, sf] = mask_geo_ephem(T, glon=glon, glat=glat, ghgt=ghgt, srad_fact=srad_factor)
+                else:
+                    OF[i, sf] = np.nan
     OF[OF<0] = 0
     return times, np.squeeze(OF)
 
@@ -408,7 +419,10 @@ def mask_lonlat_geo(T, glon, glat, ghgt=0, srad_fact=1, mode='novas'):
 #            if mode == 'novas':
 #                OF[i,j] = eclipse_geo_novas(T=T, glon=lon, glat=lat, ghgt=ghgt, srad_fact=srad_fact)
 #            else:
-            OF[i,j] = mask_geo_ephem(T=T, glon=lon, glat=lat, ghgt=ghgt, srad_fact=srad_fact)
+            if np.logical_and(np.isfinite(glon), np.isfinite(glat)): 
+                OF[i,j] = mask_geo_ephem(T=T, glon=lon, glat=lat, ghgt=ghgt, srad_fact=srad_fact)
+            else:
+                OF[i,j] = np.nan
     return np.squeeze(OF)
 
 #%% SDO AIA

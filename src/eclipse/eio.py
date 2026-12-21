@@ -107,7 +107,7 @@ def get_filename(folder, wl, time, instrument, sn=None):
     return fn
 
 def load(folder: str = None, 
-           wl: int = 193, 
+           wl: Union[int, str] = 193, 
            time: Union[datetime, str] = None,
            sn: int = None,
            instrument: str = 'aia',
