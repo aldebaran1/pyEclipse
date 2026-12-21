@@ -55,7 +55,6 @@ for i,f in enumerate(Faia):
     
     sza = xarray.open_dataset(f).sza.values
     night = np.copy(sza)
-    
     aia = EOFaia
     aia[night>=90] = 0
     
