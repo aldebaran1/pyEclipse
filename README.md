@@ -39,10 +39,11 @@ To download desired SDO AIA images in .fits format,
 This command will download AIA images at 335A taken between 18 and 18:10 UT to you output directory. If you want to download just the first image from the batch add `--first` flag in the command.
 
 If the VSO download endpoint is unavailable, pass a registered JSOC email to use
-the direct JSOC export service. The following command was verified to download a
+the direct JSOC export service. You need to register your email with JSOC. Follow the ins
+tructions on http://jsoc.stanford.edu/ajax/register_email.html. The following command was verified to download a
 19.3 nm (193 A) AIA FITS image to `test/sdo/`:
 
-`python dlSunImage.py 2024-04-08T18:01 2024-04-08T18:01 --wl 193 --odir test/sdo/ --jsoc-email sebastijan.mrak@jhuapl.edu`
+`python dlSunImage.py 2024-04-08T18:01 2024-04-08T18:01 --wl 193 --odir test/sdo/ --jsoc-email your.name@email.com`
 
 These level 1 image `.fits` files are annotated. We utilze *Astropy* to read `fits` files as `astropy.io.fits.open(filname.fits)` and read the important metadata from the header:
 
