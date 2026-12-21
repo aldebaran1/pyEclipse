@@ -30,7 +30,8 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
           instrument: str = 'aia',
           wl: int = 193,
           odir: str = '',
-          first: bool = False):
+          first: bool = False,
+          jsoc_email: str = ''):
     
     if 'suvi' in instrument:
         sn = int(instrument[-2:])
@@ -104,10 +105,17 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
 #                         a.goes.SatelliteNumber(sn),
 #                         a.Level.two)
     else:
-        result = Fido.search(attrs_time,
-                         a.Instrument(instrument),
-                         a.Wavelength(wl * u.angstrom))
-    
+        if instrument == 'aia' and jsoc_email:
+            result = Fido.search(attrs_time,
+                                 a.jsoc.Series('aia.lev1_euv_12s'),
+                                 a.jsoc.Segment('image'),
+                                 a.Wavelength(wl * u.angstrom),
+                                 a.jsoc.Notify(jsoc_email))
+        else:
+            result = Fido.search(attrs_time,
+                                 a.Instrument(instrument),
+                                 a.Wavelength(wl * u.angstrom))
+
     
         if first:
             print ('Downloading to {}:'.format(odir))
@@ -126,11 +134,13 @@ def main():
     p.add_argument('-o', '--odir', help='directory to write downloaded FITS to', default='')
     p.add_argument('-i', '--instrument', help='aia or eit (SDO or SOHO), default is SDO-AIA', default='aia')
     p.add_argument('-w', '--wl', help='Choose the wavelength. Default is 193A for the SDO', default = 193)
+    p.add_argument('--jsoc-email', help='registered JSOC email; use direct JSOC export for AIA downloads', default='')
     p.add_argument('--first', help="download only the first image from the result list!", action='store_true')
     
     P = p.parse_args()
     
-    dlSun(tlim = P.startend, instrument = P.instrument, wl=int(P.wl), odir = P.odir, first = P.first)
+    dlSun(tlim = P.startend, instrument = P.instrument, wl=int(P.wl), odir = P.odir,
+          first = P.first, jsoc_email = P.jsoc_email)
 
 
 if __name__ == '__main__':
