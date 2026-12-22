@@ -14,14 +14,12 @@ from typing import Union
 #from pathlib import Path
 import numpy as np
 import os
+import re
 from argparse import ArgumentParser
-from subprocess import call
+from subprocess import call, run
 #odir = os.getcwd() + '/aia/'
 from dateutil import parser
-from datetime import timedelta, datetime
-import wget
-import urllib.request
-from bs4 import BeautifulSoup
+from datetime import datetime, timedelta
 
 import ssl
 ssl._create_default_https_context = ssl._create_unverified_context
@@ -34,7 +32,8 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
           jsoc_email: str = ''):
     
     if 'suvi' in instrument:
-        sn = int(instrument[-2:])
+        satellite = instrument[4:]
+        sn = int(satellite) if satellite else None
         instrument = 'suvi'
     
     if len(tlim) == 1:
@@ -60,50 +59,40 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
     
     
     if instrument == 'suvi':
-        suvimap = {'94': 'fe094', '131': 'fe131', '171': 'fe171', '195': 'fe195', '284': 'fe284', '304': 'he304'}
-        suvimap = {'94': 'ci094', '131': 'ci131', '171': 'ci171', '195': 'ci195', '284': 'ci284', '304': 'ci304'}
-        
-#        import tarfile
-        line = suvimap[str(wl)]
-        # url = f'https://www.ncei.noaa.gov/data/goes-r-series-l2-operational-space-weather-products/access/goes{sn}/suvi/{tlim_dt[0].strftime("%Y")}/{tlim_dt[0].strftime("%m")}/{tlim_dt[0].strftime("%d")}/'
-        url = f'https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes{sn}/l2/data/suvi-l2-{line}/{tlim_dt[0].strftime("%Y/%m/%d/")}'
-#        url = f'https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes{sn}/suvi/{tlim_dt[0].strftime("%Y")}/{tlim_dt[0].strftime("%m")}/{tlim_dt[0].strftime("%d")}/'
-        # url = f'https://data.ngdc.noaa.gov/platforms/solar-space-observing-satellites/goes/goes{sn}/l1b/suvi-l1b-{line}/{tlim_dt[0].strftime("%Y")}/{tlim_dt[0].strftime("%m")}/{tlim_dt[0].strftime("%d")}/'
-#        fnmask = f'OR_SUVI-L1b-{line}_G{sn}_{tlim_dt[0].strftime("%Y%j%H%M")}*fits.gz'
-        filenames = []
-        filenamedates = []
-        with urllib.request.urlopen(url) as response:
-            html = response.read().decode('ascii')
-            soup = BeautifulSoup(html, 'html.parser')
-            for link in soup.find_all('a'):
-                if link.get('href') is not None and link.get('href')[:2] == 'dr':
-                    filenames.append(link.get('href'))
-                    filenamedates.append(datetime.strptime(link.get('href')[22:38], '%Y%m%dT%H%M%SZ'))
-        fnd = np.array(filenamedates)
-        idt = abs(fnd - tlim_dt[0]).argmin()
-        f = np.array(filenames)[idt]
-        try:
-#            subprocess.call(f'wget {url} -P "{odir}" -A {fnmask}', shell=True)
-            wget.download(url + f, out=odir)
-            # import gzip
-            # import shutil
-            # import subprocess
-            # with gzip.open(f'{odir}{f}', 'rb') as f_in:
-                # with open(f'{odir}{f[:-3]}', 'wb') as f_out:
-                    # shutil.copyfileobj(f_in, f_out)
-            # subprocess.call(f'del /f "{odir}{f}"', shell=True)
-        except Exception as e:
-            print (e)
-            # print (f"File doesn't exists:\n{url + np.array(filenames)[idt]}")
-            # print ('Check if data exists for this date first on NOAA webpage')
-            # print (url)
-        
-        # SunPy interface doesn't work
-#        result = Fido.search(attrs_time,
-#                         a.Instrument(instrument),
-#                         a.Wavelength(wl * u.angstrom),
-#                         a.goes.SatelliteNumber(sn),
-#                         a.Level.two)
+        channels = {94: 'Fe093', 131: 'Fe131', 171: 'Fe171', 195: 'Fe195',
+                    284: 'Fe284', 304: 'He303'}
+        if wl not in channels:
+            raise ValueError(f'Unsupported SUVI wavelength: {wl}A')
+        satellites = [sn] if sn is not None else [16, 17, 18, 19]
+        prefix = f'SUVI-L1b-{channels[wl]}/{tlim_dt[0]:%Y/%j}/'
+        matches = []
+        for satellite_number in satellites:
+            bucket = f'noaa-goes{satellite_number}'
+            listing = run(['aws', 's3', 'ls', '--recursive', '--no-sign-request',
+                           f's3://{bucket}/{prefix}'], capture_output=True, text=True)
+            if listing.returncode != 0:
+                continue
+            for line in listing.stdout.splitlines():
+                filename = line.split()[-1]
+                timestamp = re.search(r'_s(\d{13})\d*_', filename)
+                if filename.endswith('.fits') and timestamp:
+                    start = datetime.strptime(timestamp.group(1), '%Y%j%H%M%S')
+                    matches.append((start, satellite_number, filename))
+        if not matches:
+            source = f'GOES{sn}' if sn is not None else 'GOES16-GOES19'
+            raise ValueError(f'No {source} SUVI {wl}A image found near {tlim_dt[0]}')
+        start, satellite_number, _ = min(matches, key=lambda match: abs(match[0] - tlim_dt[0]))
+        files = sorted(match for match in matches
+                       if match[1] == satellite_number and match[0] >= start)[:10]
+        if len(files) < 10:
+            raise ValueError(f'Only found {len(files)} consecutive GOES{satellite_number} SUVI {wl}A images')
+        source = f'GOES{satellite_number}'
+        print(f'Downloading 10 {source} SUVI {wl}A images to {odir}:')
+        for _, _, filename in files:
+            if os.path.isfile(os.path.join(odir, os.path.basename(filename))):
+                continue
+            run(['aws', 's3', 'cp', '--no-sign-request',
+                 f's3://noaa-goes{satellite_number}/{filename}', odir], check=True)
     else:
         if instrument == 'aia' and jsoc_email:
             result = Fido.search(attrs_time,
@@ -132,7 +121,7 @@ def main():
     p = ArgumentParser()
     p.add_argument('startend', help='start/end times UTC e.g. "yyyy-mm-ddThh:mm"', nargs='+')
     p.add_argument('-o', '--odir', help='directory to write downloaded FITS to', default='')
-    p.add_argument('-i', '--instrument', help='aia or eit (SDO or SOHO), default is SDO-AIA', default='aia')
+    p.add_argument('-i', '--instrument', help='aia, eit, or suvi (optional GOES number), default is SDO-AIA', default='aia')
     p.add_argument('-w', '--wl', help='Choose the wavelength. Default is 193A for the SDO', default = 193)
     p.add_argument('--jsoc-email', help='registered JSOC email; use direct JSOC export for AIA downloads', default='')
     p.add_argument('--first', help="download only the first image from the result list!", action='store_true')
