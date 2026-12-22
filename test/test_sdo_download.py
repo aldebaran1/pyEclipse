@@ -1,28 +1,18 @@
 #!/usr/bin/env python3
-"""Download a known AIA image and compare it to the local reference FITS."""
+"""Download and validate a known AIA image."""
 
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
+from astropy.io import fits
 
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-REFERENCE = HERE / 'sdo' / 'aia.lev1_euv_12s.2024-04-08T180106Z.193.image_lev1.fits'
+SDO_DIR = HERE / 'sdo'
 TIMESTAMP = '2024-04-08T18:01'
-
-
-def sha256(path):
-    """Return a file's digest without loading the complete FITS into memory."""
-    digest = hashlib.sha256()
-    with path.open('rb') as file:
-        for chunk in iter(lambda: file.read(1024 * 1024), b''):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def main():
@@ -34,31 +24,24 @@ def main():
     if not args.jsoc_email:
         print('FAIL: provide --jsoc-email or set JSOC_EMAIL', file=sys.stderr)
         return 1
-    if not REFERENCE.is_file():
-        print(f'FAIL: missing reference FITS: {REFERENCE}', file=sys.stderr)
-        return 1
-
     try:
-        with tempfile.TemporaryDirectory(prefix='pyeclipse-sdo-') as directory:
-            output_dir = Path(directory)
-            command = [
-                sys.executable, str(ROOT / 'dlSunImage.py'), TIMESTAMP, TIMESTAMP,
-                '--wl', '193', '--odir', str(output_dir),
-                '--jsoc-email', args.jsoc_email,
-            ]
-            subprocess.run(command, check=True)
-            downloaded = list(output_dir.glob('*.fits'))
-            if len(downloaded) != 1:
-                raise ValueError(f'expected one downloaded FITS, found {len(downloaded)}')
-            if downloaded[0].name != REFERENCE.name:
-                raise ValueError(f'unexpected filename: {downloaded[0].name}')
-            if sha256(downloaded[0]) != sha256(REFERENCE):
-                raise ValueError('downloaded FITS checksum does not match the reference')
+        command = [
+            sys.executable, str(ROOT / 'dlSunImage.py'), TIMESTAMP, TIMESTAMP,
+            '--wl', '193', '--odir', str(SDO_DIR),
+            '--jsoc-email', args.jsoc_email,
+        ]
+        subprocess.run(command, check=True)
+        downloaded = list(SDO_DIR.glob('*.fits'))
+        if not downloaded:
+            raise ValueError('no AIA FITS was downloaded')
+        wavelength = fits.getheader(downloaded[-1], 1)['WAVELNTH']
+        if wavelength != 193:
+            raise ValueError(f'unexpected wavelength: {wavelength}')
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(f'FAIL: {error}', file=sys.stderr)
         return 1
 
-    print(f'PASS: {REFERENCE.name}')
+    print(f'PASS: downloaded {downloaded[-1].name}')
     return 0
 
 

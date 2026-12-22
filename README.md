@@ -1,5 +1,7 @@
 # pyEclipse
 
+:copyright: [2026] The Johns Hopkins University Applied Physics Laboratory LLC
+
 [![DOI](https://zenodo.org/badge/362197547.svg)](https://zenodo.org/badge/latestdoi/362197547)
 
 This model was supported by National Science Foundation grant AGS-13019141 and by NASA grant 80NSSC22K0324. The addition of Hinode XRT is supported by AFOSR under grant FA9550-24-1-0013.
@@ -26,7 +28,11 @@ GOES-R SUVI telescope images coronal emissions at:
 - 285A
 - 304A
 
-We are accessing the SUVI data via NOAA NCEI. This is problematic because NCEI has numerous paths to parts of the data at different data levels (from L1 to L2) and different data availability. The latest version of pyEclipse connects to SUVI L2 data which appears to be available for 2022 and 2023.
+SUVI downloads use the public NOAA GOES AWS S3 buckets to retrieve Level-1b
+data. `dlSunImage.py` searches GOES-16 through GOES-19, selects the nearest
+requested wavelength, and downloads ten consecutive images; `--instrument
+suvi16` restricts the search to GOES-16. The AWS CLI must be installed. For
+example, use `--instrument suvi --wl 304`.
 
 TO DO: add capability to download Honode XRT synoptic maps from https://solar.physics.montana.edu/HINODE/XRT/SCIA/synop_official/
 

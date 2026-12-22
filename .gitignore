@@ -7,4 +7,6 @@ dist/
 .pytest_cache/
 *.part
 /test/output/
+/test/sdo/
+/test/suvi/
 .kilo/
