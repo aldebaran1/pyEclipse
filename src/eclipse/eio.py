@@ -2,7 +2,8 @@
 """
 Created on Wed Mar  6 11:34:29 2019
 
-@author: smrak
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 
 from glob import glob
@@ -11,7 +12,7 @@ from dateutil import parser
 import xarray
 import os
 import urllib
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Union
 from numpy import float64, pi, array, ones, arange
 from astropy.io import fits
@@ -57,18 +58,35 @@ def get_filename(folder, wl, time, instrument, sn=None):
         assert isinstance(time, datetime), 'Time must be in appropraite format (str or datetime)'
         
         if instrument in ('aia', 'AIA'):
-            wlfilt = '*{}a*.fits'.format(wl)
-            fnlist = np.array(glob(folder + wlfilt))
-            names = [os.path.split(ff)[1] for ff in fnlist]
-            if len(str(wl)) == 3:
-                filedates = [n[14:27].replace('_', '-').upper() + n[27:33].replace('_', ':') for n in names]
-            elif len(str(wl)) == 2:
-                filedates = [n[13:26].replace('_', '-').upper() + n[26:32].replace('_', ':') for n in names]
-            elif len(str(wl)) == 4:
-                filedates = [n[15:28].replace('_', '-').upper() + n[28:34].replace('_', ':') for n in names]
+            fnlist = np.array(glob(os.path.join(folder, '*{}a*.fits'.format(wl))))
+            if fnlist.size > 0:
+                names = [os.path.split(ff)[1] for ff in fnlist]
+                if len(str(wl)) == 3:
+                    filedates = [n[14:27].replace('_', '-').upper() + n[27:33].replace('_', ':') for n in names]
+                elif len(str(wl)) == 2:
+                    filedates = [n[13:26].replace('_', '-').upper() + n[26:32].replace('_', ':') for n in names]
+                elif len(str(wl)) == 4:
+                    filedates = [n[15:28].replace('_', '-').upper() + n[28:34].replace('_', ':') for n in names]
+                else:
+                    raise ValueError('Wrong wavelength argument')
+                fdate_dt = array([parser.parse(d) for d in filedates])
             else:
-                raise ('Wrong wavelength argument')
-            fdate_dt = array([parser.parse(d) for d in filedates])
+                matches = []
+                dates = []
+                for filename in sorted(glob(os.path.join(folder, '*.fits'))):
+                    try:
+                        hdr = fits.getheader(filename, 1)
+                        if round(hdr['WAVELNTH']) != int(wl):
+                            continue
+                        obs = parser.parse(hdr['DATE-OBS'])
+                        if obs.tzinfo is not None:
+                            obs = obs.replace(tzinfo=None)
+                        matches.append(filename)
+                        dates.append(obs)
+                    except (KeyError, IndexError, ValueError, OSError):
+                        continue
+                fnlist = np.array(matches)
+                fdate_dt = np.array(dates)
         elif instrument in ('eit', 'EIT'):
             wlfilt = 'efz{}*'.format(time.strftime('%Y%m%d'))
             fnlist = np.array(glob(folder + wlfilt))
@@ -106,47 +124,72 @@ def get_filename(folder, wl, time, instrument, sn=None):
         print ("File choosen: " + os.path.split(fn)[1])
     return fn
 
+
+def get_suvi_filenames(folder, wl, time, sn=None):
+    """Return SUVI Level-1b FITS files within ten minutes of ``time``."""
+    if isinstance(time, str):
+        time = parser.parse(time)
+    candidates = []
+    for filename in glob(os.path.join(folder, '*.fits')):
+        try:
+            header = fits.getheader(filename, 0)
+            observed = parser.parse(header['DATE-OBS'])
+            satellite = int(os.path.basename(filename).split('_G')[1].split('_')[0])
+        except (KeyError, IndexError, ValueError):
+            continue
+        if (round(header['WAVELNTH']) == wl and (sn is None or satellite == sn)
+                and abs(observed - time) <= timedelta(minutes=10)):
+            candidates.append((observed, filename))
+    if not candidates:
+        raise FileNotFoundError(f'No SUVI {wl}A images found within 10 minutes of {time}')
+    return [filename for _, filename in sorted(candidates)]
+
 def load(folder: str = None, 
            wl: Union[int, str] = 193, 
            time: Union[datetime, str] = None,
            sn: int = None,
            instrument: str = 'aia',
-           xrt_treshold: int = 3) -> xarray.Dataset:
+           xrt_treshold: int = 3,
+           suvi_filter: bool = True,
+           bottom_percentile: float = 10) -> xarray.Dataset:
     
     assert (instrument in ('aia' , 'eit', 'suvi', 'AIA', 'EIT', 'SUVI', 'xrt', 'XRT')), "Currently we support SDO AIA, SOHO EIT, Hinode XRT, and GOES-R SUVI telescopes"
     
-    if not os.path.isfile(folder):
+    suvi_files = None
+    if instrument.lower() == 'suvi' and not os.path.isfile(folder) and time is not None:
+        suvi_files = get_suvi_filenames(folder, wl, time, sn)
+        fn = suvi_files[0]
+    elif not os.path.isfile(folder):
         fn = get_filename(folder, wl, time, instrument, sn)
     else:
         fn = folder
     
-    ix = 1 if instrument in ('aia', 'AIA', 'suvi', 'SUVI') else 0
+    ix = 1 if instrument in ('aia', 'AIA') else 0
     
     try:
         FITS = fits.open(fn)
     except Exception as e:
         raise (e)
     FITS[ix].verify('fix')
+    header = FITS[ix].header
     # bitpix = FITS[ix].header['BITPIX']
     if instrument.lower() in ('aia', 'suvi') :
-        imtime =  parser.parse(FITS[ix].header['DATE-OBS']) 
+        imtime = parser.parse(header['DATE-OBS'])
     # elif instrument.lower() in ('suvi'):
         # print(FITS[ix].header)
         # imtime = parser.parse(FITS[ix].header['DATE_OBS'])
     elif instrument.lower() in ('xrt', 'eit'):
-        # imtime =  parser.parse(FITS[ix].header['DATE-OBS']) 
-        # print (FITS[1].header)
         imtime = parser.parse(FITS[ix].header['DATE_OBS'])
     else:
         print ("Instrument not on the list of available data")
         return 0
             
     
-    imx0 = FITS[ix].header['CRPIX1']
-    imy0 = FITS[ix].header['CRPIX2']
-    pixel2arcsec = FITS[ix].header['CDELT1']
+    imx0 = header['CRPIX1']
+    imy0 = header['CRPIX2']
+    pixel2arcsec = header['CDELT1']
     if instrument.lower() in ('aia', 'suvi', 'eit'): 
-        wl = FITS[ix].header['WAVELNTH']
+        wl = header['WAVELNTH']
     elif instrument.lower() in ('xrt'):
         wl = 'X'
     else:
@@ -155,12 +198,42 @@ def load(folder: str = None,
         
     #assert (FITS[ix].header['BITPIX'] == bitpix), 'Assure the data encoded with uint-16bit'
     
-    im = float64(FITS[ix].data.squeeze())
+    if suvi_files is not None:
+        im = np.nanmean([float64(fits.open(filename)[ix].data.squeeze())
+                         for filename in suvi_files], axis=0)
+    else:
+        im = float64(FITS[ix].data.squeeze())
     if instrument in ('eit', 'EIT'):
         im = ndimage.rotate(im, 180)
     # Set data outside the detector values to 0
     im[im < 0] = 0
     im[im > 2**16] = 0
+    if instrument.lower() == 'suvi':
+        if not 0 <= bottom_percentile <= 100:
+            raise ValueError('bottom_percentile must be between 0 and 100')
+        if suvi_filter:
+            im = ndimage.median_filter(ndimage.median_filter(im, 3), 3)
+        if bottom_percentile > 0:
+            im[im <= np.nanpercentile(im, bottom_percentile)] = 0
+    if instrument.lower() in ('aia', 'suvi'):
+        if 'PC1_1' in header and 'PC2_1' in header:
+            crota = np.rad2deg(np.arctan2(header['PC2_1'], header['PC1_1']))
+        elif 'CROTA2' in header:
+            crota = float(header['CROTA2'])
+        elif 'CROTA' in header:
+            crota = float(header['CROTA'])
+        else:
+            crota = 0.0
+        if crota != 0.0:
+            # Negative angle rotates CCW in origin='lower' to place Solar North at top.
+            angle = -crota
+            im = ndimage.rotate(im, angle, reshape=False, order=1, cval=0.0)
+            cy, cx = (im.shape[0] - 1) / 2.0, (im.shape[1] - 1) / 2.0
+            rad = np.deg2rad(angle)
+            dx = (imx0 - 1.0) - cx
+            dy = (imy0 - 1.0) - cy
+            imx0 = cx + dx * np.cos(rad) + dy * np.sin(rad) + 1.0
+            imy0 = cy - dx * np.sin(rad) + dy * np.cos(rad) + 1.0
     if instrument.lower() == 'xrt':
         im[im < xrt_treshold] = 0
         im = ndimage.median_filter(ndimage.median_filter(im, 3), 3)

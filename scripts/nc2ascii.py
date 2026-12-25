@@ -2,7 +2,8 @@
 """
 Created on Fri May 21 12:48:24 2021
 
-@author: smrak@bu.edu
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 
 import numpy as np

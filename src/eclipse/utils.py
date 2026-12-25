@@ -2,7 +2,8 @@
 """
 Created on Mon Apr 26 13:17:51 2021
 
-@author: smrak@bu.edu
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 
 import numpy as np
@@ -204,20 +205,17 @@ def horizon_mask(horizon, pixscale, selv, y0, imsdo):
 #    return -np.arcsin(sineta)
 
 def parallactic_angle(sazm, sdec, salt, glat):
-    zd = np.pi/2 - salt
-    numerator = np.sin(np.radians(glat)) - (np.sin(sdec)*np.cos(zd))
-    denominator = np.cos(sdec) * np.sin(zd)
-    coseta = numerator / denominator
-    # Correct for rounding error
-    if coseta > 1.00 and coseta <= 1.001:
-        coseta = 1.0
-    elif coseta > 1.001:
-        print ("Coseta > 1.0???")
-        
-    if sazm < np.pi:
-        return +np.arccos(coseta)
-    else:
-        return np.arccos(coseta)
+    """Return signed parallactic angle via atan2(-sineta, coseta) in [-pi, pi]."""
+    lat_rad = np.radians(glat)
+    zd = np.pi / 2 - salt
+    cos_dec = np.cos(sdec)
+    sin_zd = np.sin(zd)
+    # Handle zenith singularity cleanly
+    if abs(sin_zd) < 1e-12:
+        return 0.0
+    coseta = (np.sin(lat_rad) - np.sin(sdec) * np.cos(zd)) / (cos_dec * sin_zd)
+    sineta = np.sin(sazm) * np.cos(lat_rad) / cos_dec
+    return float(np.arctan2(-sineta, coseta))
 
 def rotate(sep, azm, x0, y0):
 #    (elv,azm,olon,olat,xlon,xlat)
@@ -329,7 +327,8 @@ def mask_geo_ephem(T, glon, glat, ghgt=0, srad_fact=1, plot=0):
         of = get_EOF(srad, mrad, mx0, my0)
         return of
 
-def mask_sdo_ephem(T, glon, glat, ghgt, x0, y0, imsdo, pixscale, use_parallactic_angle=1):
+def mask_sdo_ephem(T, glon, glat, ghgt, x0, y0, imsdo, pixscale, use_parallactic_angle=1,
+                   row_cumsum=None, total_flux=None):
     sun, moon = objects(T,glon,glat,ghgt)
     sazm, selv = sun.az, sun.alt
     mazm, melv = moon.az, moon.alt
@@ -340,27 +339,55 @@ def mask_sdo_ephem(T, glon, glat, ghgt, x0, y0, imsdo, pixscale, use_parallactic
         
     horizon = (-np.arccos(RE / (RE + ghgt/1e3)) - selv - sun.radius)
     sep = separation(sazm, selv, mazm, melv) 
-    if horizon*pixscale >= (imsdo.shape[0]/2-imsdo.shape[0]):
-        hmask = horizon_mask(horizon=horizon, selv=selv, imsdo=imsdo, pixscale=pixscale, y0=y0)
+    imres = imsdo.shape[0]
+    if horizon*pixscale >= (imres/2 - imres):
+        h_cutoff = max(0, min(imres, int(np.ceil(y0 + horizon * pixscale))))
     else:
-        hmask = np.ones_like(imsdo)
+        h_cutoff = 0
     if use_parallactic_angle:
         eta = parallactic_angle(sazm, sun.dec, selv, glat)
     else:
         eta = 0
-#    if (sep*pixscale) < (imsdo.shape[0]*1.4142+np.round(moon.radius, 8)*pixscale):
-    if (sep*pixscale) < (imsdo.shape[0]+np.round(moon.radius, 8)*pixscale):
-        
-        azm = azimuth(sazm, selv, mazm, melv)
-        # Rotation of the moon if ~100x faster than rotation of the Sun for the parallactinc angle
-        # ndimage.rotate(imsdo, np.rad2deg(eta), reshape=False) --- takes about 3seconds to compute
-        
-        mx0, my0 = rotate(sep, azm+eta, 0.0, 0.0)
-        mmask = moon_mask(imsdo.shape[0], mx0*pixscale + x0, my0*pixscale + y0, np.round(moon.radius, 8)*pixscale)
-        mask = np.multiply(hmask, mmask)
-        of =  np.nansum(np.multiply(imsdo,mask)) / np.nansum(imsdo)
+
+    if total_flux is None:
+        total_flux = float(np.nansum(imsdo))
+    if row_cumsum is not None:
+        visible_flux = float(np.sum(row_cumsum[h_cutoff:, -1]))
+        r = np.round(moon.radius, 8) * pixscale
+        if (sep * pixscale) < (imres + r):
+            azm = azimuth(sazm, selv, mazm, melv)
+            mx0, my0 = rotate(sep, azm - eta, 0.0, 0.0)
+            mx = mx0 * pixscale + x0
+            my = my0 * pixscale + y0
+            r2 = r * r
+            y_min = max(h_cutoff, int(np.floor(my - r)))
+            y_max = min(imres, int(np.ceil(my + r)) + 1)
+            if y_min < y_max:
+                ys = np.arange(y_min, y_max)
+                rem = r2 - (ys - my) ** 2
+                valid = rem > 0
+                if np.any(valid):
+                    ys = ys[valid]
+                    dx = np.sqrt(rem[valid])
+                    x_starts = np.maximum(0, np.floor(mx - dx).astype(np.intp) + 1)
+                    x_ends = np.minimum(imres, np.ceil(mx + dx).astype(np.intp))
+                    keep = x_ends > x_starts
+                    visible_flux -= float(np.sum(row_cumsum[ys[keep], x_ends[keep]] - row_cumsum[ys[keep], x_starts[keep]]))
+        return visible_flux / total_flux
+
+    if h_cutoff > 0:
+        hmask = np.ones_like(imsdo)
+        hmask[:h_cutoff, :] = 0.0
     else:
-        of =  np.nansum(np.multiply(imsdo,hmask)) / np.nansum(imsdo)
+        hmask = np.ones_like(imsdo)
+    if (sep*pixscale) < (imres + np.round(moon.radius, 8)*pixscale):
+        azm = azimuth(sazm, selv, mazm, melv)
+        mx0, my0 = rotate(sep, azm - eta, 0.0, 0.0)
+        mmask = moon_mask(imres, mx0*pixscale + x0, my0*pixscale + y0, np.round(moon.radius, 8)*pixscale)
+        mask = np.multiply(hmask, mmask)
+        of = np.nansum(np.multiply(imsdo, mask)) / total_flux
+    else:
+        of = np.nansum(np.multiply(imsdo, hmask)) / total_flux
     return of
 
 def eof_time(t0, t1, glon, glat, ghgt, srad_fact=1, dm=10, ds=0, mode='ephem'):
@@ -471,19 +498,24 @@ def mask_lonlat_sdo(SDO, T, glon, glat, ghgt, wl=193, verbose=False):
 def mask_latalt_sdo(SDO, T, glon, glat, ghgt, wl=193, instrument = 'AIA', verbose=False):
     assert isinstance(ghgt, np.ndarray)
     assert isinstance(glat, np.ndarray)
-    assert isinstance(glon, (int, float))
+    assert isinstance(glon, (int, float, np.floating, np.integer))
     
-    if instrument.upper() == 'AIA':
-        key = f'AIA{wl}'
-    elif instrument.upper() == 'XRT':
+    if instrument.upper() == 'XRT':
         key = 'XRTX'
     else:
-        print ("Do for suvi and eit")
+        prefix = f'{instrument.upper()}{wl}'
+        key = next((name for name in SDO.data_vars if name.startswith(prefix)), prefix)
     
+    imsdo = SDO[key].values
+    total_flux = float(np.nansum(imsdo))
+    row_cumsum = np.empty((imsdo.shape[0], imsdo.shape[1] + 1), dtype=np.float64)
+    row_cumsum[:, 0] = 0.0
+    np.cumsum(np.nan_to_num(imsdo, nan=0.0), axis=1, out=row_cumsum[:, 1:])
+
     OF = np.ones((glat.size, ghgt.size))
     if verbose:
         c = 1
-        C = glon.size*glat.size
+        C = ghgt.size * glat.size
     for i in range(glat.size):
         if verbose:
             t0 = datetime.now()
@@ -491,7 +523,11 @@ def mask_latalt_sdo(SDO, T, glon, glat, ghgt, wl=193, instrument = 'AIA', verbos
             if verbose:
                 if c%1000 == 0:
                     print ("{}/{}".format(c,C))
-            OF[i,j] =  mask_sdo_ephem(T, glon, glat[i], ghgt=ghgt[j], x0=SDO.x0, y0=SDO.y0, imsdo=SDO[key].values, pixscale=SDO.pixscale)
+            OF[i,j] = mask_sdo_ephem(
+                T, glon, glat[i], ghgt=ghgt[j], x0=SDO.x0, y0=SDO.y0,
+                imsdo=imsdo, pixscale=SDO.pixscale,
+                row_cumsum=row_cumsum, total_flux=total_flux,
+            )
             if verbose:
                 c+=1
         if verbose:

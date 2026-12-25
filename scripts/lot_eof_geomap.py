@@ -2,7 +2,8 @@
 """
 Created on Mon Nov  9 19:41:58 2020
 
-@author: smrak@bu.edu
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 
 import xarray, os, glob

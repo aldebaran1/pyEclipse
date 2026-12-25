@@ -2,7 +2,8 @@
 """
 Created on Mon Oct 17 13:10:56 2022
 
-@author: sebastijan.mrak@colorado.edu
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 
 import xarray as xr

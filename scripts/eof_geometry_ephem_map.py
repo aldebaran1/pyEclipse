@@ -2,7 +2,8 @@
 """
 Created on Wed Apr 21 13:01:16 2021
 
-@author: smrak@bu.edu
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 import numpy as np
 from datetime import datetime, timedelta
