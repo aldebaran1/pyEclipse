@@ -1,0 +1,23 @@
+# Core numerical, astronomy, and I/O dependencies
+numpy
+scipy
+ephem
+astropy
+python-dateutil
+xarray
+netCDF4
+PyYAML
+matplotlib
+
+# Solar image retrieval (SunPy Fido / VSO / JSOC)
+sunpy
+parfive
+drms
+zeep
+lxml
+beautifulsoup4
+tqdm
+wget
+
+# Map visualization (nc2png_cli.py)
+Cartopy

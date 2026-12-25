@@ -1,22 +1,8 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on April 26 2021
+"""Minimal setuptools shim; package metadata is defined in pyproject.toml."""
 
-@author: Sebastijan Mrak <smrak@bu.edu>
-"""
-
-from setuptools import find_packages, setup
+from setuptools import setup
 
 
-setup(name='pyEclipse',
-      description='Software framework for computation of solar eclipses on the Earth.',
-      author='Sebastijan Mrak',
-      url='https://github.com/aldebaran1/pyEclipse.git',
-      install_requires=['numpy', 'scipy', 'pyEphem', 'futures3', 'sunpy', 'zeep', 'lxml', 'drms', 'wget',
-                        'netCDF4', 'PyYAML', 'xarray'],
-      package_dir={'': 'src'},
-      packages=find_packages(where='src'),
-      package_data={'fism': ['cfg/*.yml', 'config/*.config', 'input/*', 'bin/*.py']},
-      entry_points={'console_scripts': ['fism-for-eclipse=fism.cli:main']}
-)
+if __name__ == "__main__":
+    setup()

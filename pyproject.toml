@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyEclipse"
+dynamic = ["version", "dependencies"]
+description = "Software framework for computation of solar eclipses on the Earth."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+authors = [
+    { name = "Sebastijan Mrak", email = "sebastijan.mrak@jhuapl.edu" },
+]
+keywords = [
+    "solar-eclipse",
+    "ionosphere",
+    "thermosphere",
+    "euv",
+    "sdo-aia",
+    "goes-suvi",
+    "fism2",
+    "space-weather",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.optional-dependencies]
+video = ["opencv-python"]
+dev = ["pytest", "ruff"]
+all = ["opencv-python", "pytest", "ruff"]
+
+[project.urls]
+Homepage = "https://github.com/aldebaran1/pyEclipse"
+Repository = "https://github.com/aldebaran1/pyEclipse"
+Issues = "https://github.com/aldebaran1/pyEclipse/issues"
+DOI = "https://doi.org/10.5281/zenodo.362197547"
+
+[project.scripts]
+fism-for-eclipse = "fism.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fism = ["cfg/*.yml", "config/*.config", "input/*", "bin/*.py"]
+
+[tool.setuptools.dynamic]
+version = { attr = "eclipse.__version__" }
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
