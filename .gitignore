@@ -9,4 +9,6 @@ dist/
 /test/output/
 /test/sdo/
 /test/suvi/
-.kilo/
+/test/sdo_suvi_comparison.png
+/temp/
+.kilo*/
