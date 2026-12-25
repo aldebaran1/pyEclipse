@@ -294,49 +294,6 @@ mask time and selected FISM sample time are recorded. Input masks already
 include the horizon; no additional SZA cutoff is imposed. The historical
 `iseclipse` flag indicates any partial attenuation and can include the horizon.
 
-#### Archive investigation and numerical changes
-
-Inspected the supplied Box archive:
-
-- `2024/099_new2`: 410 files, with full spectra and separate model products.
-- `2024/099`: 82 grouped products, including `FISM_MASKED_20240408_180000.nc4`.
-- `2023`: 135 products, including the newer `FISM2_MASKED` names.
-- `2021/338`: 67 grouped products; a 05:00 mask uses FISM sample 18003 seconds.
-
-The full spectra have shape `(180, 360, 1900)` and wavelength centers
-0.05–189.95 nm. Archive analysis scripts `new3_nc4_output.py` and
-`comapre_nc4_sav.py` confirm the group layout, wavelength units and SAV ancestry.
-For the 2024 18:00 product, independent integration at four locations
-(daylight, eclipse, and night) agreed with all three saved groups to within
-3.73e-9 W m-2 using their stored bin edges.
-
-Results are intentionally not bit-identical to every historical output:
-
-- The Downloads working copy changed override boundaries relative to the May
-  2025 archive. At sampled eclipse locations, those changes affect indices
-  140, 290, 1400, 1650, and 1899. Index 59 now consistently uses XRT,
-  fixing the single-sample gap before the EVE mapping.
-- Historical independent sorting of starts and ends changed interval pairing.
-  This integration honors the configuration's original pairs and order.
-- The zero-width TLSM line is explicitly integrated rather than becoming an
-  empty bin or inheriting an unrelated end edge after sorting.
-- Missing proxy channels now use documented fallbacks or fail clearly,
-  rather than silently imposing zero or unattenuated irradiance.
-
-Legacy auxiliary scripts under `src/fism/bin` are retained for historical use;
-the validation here covers the supported eclipse CLI and reusable API.
-
-Run automated checks with `python -m pytest -q` from the repository root.
-
-The updated CLI was also run on the complete 2024-04-08 18:00 UTC input grid.
-The regenerated product is 47,069,383 bytes, with all 123,120,000 spectral
-values finite, nonnegative and bounded by the unmasked spectrum. All three
-binned EOF arrays are finite and within [0, 1]; sampled re-integrations match.
-The regression suite contains 15 passing tests, including downloader cache,
-failed-download cleanup, time selection, proxy mapping, paired bins, NetCDF
-output, and mask collection. Downloader network behavior is mocked in tests;
-the real-data run used the existing daily SAV cache.
-
 #### Included offline example
 
 The repository's [`test/` scenario](test/README.md) includes a daily FISM2
