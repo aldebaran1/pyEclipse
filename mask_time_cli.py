@@ -2,7 +2,8 @@
 """
 Created on Fri Apr 23 14:00:33 2021
 
-@author: smrak@bu.edu
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 
 import os, subprocess, platform

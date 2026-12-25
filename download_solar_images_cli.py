@@ -3,7 +3,8 @@
 """
 Created on Thu Feb  7 14:21:05 2019
 
-@author: smrak
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 
 from sunpy.net import Fido, attrs as a

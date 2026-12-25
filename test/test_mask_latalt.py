@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Test mask_latalt.py for both SDO AIA 193 A and geometric ('geo') latitude-altitude profiles."""
+"""Test mask_latalt_cli.py for both SDO AIA 193 A and geometric ('geo') latitude-altitude profiles."""
 
 import argparse
-from datetime import datetime
 import os
 from pathlib import Path
 import subprocess
@@ -10,25 +9,19 @@ import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
+import xarray
 
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import mask_latalt  # noqa: E402
-
-
 SDO_DIR = HERE / 'sdo'
 OUT_DIR = HERE / 'output' / 'latalt'
 TIMESTAMP = '2024-04-08T18:01'
-T_DT = datetime(2024, 4, 8, 18, 1)
 GLON = -105.0
 GLAT_RANGE = (10.0, 32.0)
 DLAT = 0.5
-ALT_MAX_KM = 400.0
-DALT_KM = 20.0
+ALT_RANGE = (0.0, 400.0)
+DALT = 20.0
 WL = 193
 
 
@@ -36,6 +29,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jsoc-email', default=os.environ.get('JSOC_EMAIL', ''),
                         help='registered JSOC email (only required if 193A FITS is missing)')
+    parser.add_argument('-j', '--proc', type=int, default=min(4, os.cpu_count() or 1),
+                        help='number of parallel worker processes')
     args = parser.parse_args()
 
     try:
@@ -54,20 +49,57 @@ def main():
             raise FileNotFoundError(f'no AIA {WL}A FITS found in {SDO_DIR}')
 
         OUT_DIR.mkdir(parents=True, exist_ok=True)
-        glat = np.arange(GLAT_RANGE[0], GLAT_RANGE[1] + 1e-9, DLAT)
-        ghgt = np.arange(0.0, ALT_MAX_KM * 1e3 + 1.0, DALT_KM * 1e3)
+        sdo_nc = OUT_DIR / f'20240408180100_{GLON}lon_{WL}_1.nc'
+        sdo_png = OUT_DIR / f'20240408180100_{GLON}lon_{WL}_1.png'
+        geo_nc = OUT_DIR / f'20240408180100_{GLON}lon_geo_1.0.nc'
+        geo_png = OUT_DIR / f'20240408180100_{GLON}lon_geo_1.0.png'
+        for p in (sdo_nc, sdo_png, geo_nc, geo_png):
+            if p.exists():
+                p.unlink()
 
-        # 1. Compute and validate SDO 193 A and Geometric profiles
-        xglat_sdo, ghgt_sdo, of_sdo = mask_latalt.compute_latalt(
-            T=T_DT, glon_center=GLON, glat_segments=[glat], ghgt=ghgt,
-            wl=WL, instrument='aia', aiafolder=str(SDO_DIR),
-        )
-        xglat_geo, ghgt_geo, of_geo = mask_latalt.compute_latalt(
-            T=T_DT, glon_center=GLON, glat_segments=[glat], ghgt=ghgt,
-            wl='geo', srad_fact=1.0,
-        )
+        # Run mask_latalt_cli.py for SDO AIA 193 A
+        subprocess.run([
+            sys.executable, str(ROOT / 'mask_latalt_cli.py'),
+            TIMESTAMP, TIMESTAMP, str(GLON), str(OUT_DIR),
+            '--imdir', str(SDO_DIR),
+            '--wl', str(WL),
+            '--instrument', 'aia',
+            '--glat', str(GLAT_RANGE[0]), str(GLAT_RANGE[1]),
+            '--dlat', str(DLAT),
+            '--altkm', str(ALT_RANGE[0]), str(ALT_RANGE[1]),
+            '--dalt', str(DALT),
+            '--proc', str(args.proc),
+            '--plot',
+        ], check=True)
 
-        expected_shape = (glat.size, ghgt.size)
+        # Run mask_latalt_cli.py for Geometric mode
+        subprocess.run([
+            sys.executable, str(ROOT / 'mask_latalt_cli.py'),
+            TIMESTAMP, TIMESTAMP, str(GLON), str(OUT_DIR),
+            '--wl', 'geo',
+            '--sunradii', '1.0',
+            '--glat', str(GLAT_RANGE[0]), str(GLAT_RANGE[1]),
+            '--dlat', str(DLAT),
+            '--altkm', str(ALT_RANGE[0]), str(ALT_RANGE[1]),
+            '--dalt', str(DALT),
+            '--proc', str(args.proc),
+            '--plot',
+        ], check=True)
+
+        for artifact in (sdo_nc, sdo_png, geo_nc, geo_png):
+            if not artifact.is_file():
+                raise FileNotFoundError(f'expected output not created: {artifact}')
+
+        expected_shape = (
+            int(round((GLAT_RANGE[1] - GLAT_RANGE[0]) / DLAT)) + 1,
+            int(round((ALT_RANGE[1] - ALT_RANGE[0]) / DALT)) + 1,
+        )
+        with xarray.open_dataset(sdo_nc) as ds_sdo, xarray.open_dataset(geo_nc) as ds_geo:
+            glat = ds_sdo['glat'].values
+            alt_km = ds_sdo['alt_km'].values
+            of_sdo = ds_sdo['of'].values
+            of_geo = ds_geo['of'].values
+
         for label, arr in (('SDO 193A', of_sdo), ('geo', of_geo)):
             if arr.shape != expected_shape:
                 raise ValueError(f'{label} shape {arr.shape} != expected {expected_shape}')
@@ -78,27 +110,8 @@ def main():
             if not np.any((arr > 0.0) & (arr < 0.9)):
                 raise ValueError(f'{label} profile did not capture eclipse shadow')
 
-        # 2. Exercise the CLI entrypoint for both modes
-        sdo_png = OUT_DIR / 'latalt_sdo_193.png'
-        geo_png = OUT_DIR / 'latalt_geo.png'
-        for mode_wl, png_path in ((str(WL), sdo_png), ('geo', geo_png)):
-            subprocess.run([
-                sys.executable, str(ROOT / 'mask_latalt.py'), TIMESTAMP,
-                '--glon', str(GLON),
-                '--glat', str(GLAT_RANGE[0]), str(GLAT_RANGE[1]),
-                '--dlat', str(DLAT),
-                '--altmax', str(ALT_MAX_KM),
-                '--dalt', str(DALT_KM),
-                '--wl', mode_wl,
-                '--imdir', str(SDO_DIR),
-                '--save', str(png_path),
-            ], check=True)
-            if not png_path.is_file():
-                raise FileNotFoundError(f'CLI did not create plot: {png_path}')
-
-        # 3. Save a side-by-side comparison plot (SDO 193 A vs Geometric vs Difference)
+        # Save side-by-side comparison plot (SDO 193 A vs Geometric vs Difference)
         comp_png = OUT_DIR / 'latalt_193_vs_geo_comparison.png'
-        alt_km = ghgt / 1e3
         diff = of_sdo - of_geo
         dmax = max(float(np.max(np.abs(diff))), 1e-3)
 
@@ -109,10 +122,10 @@ def main():
             (axes[2], diff.T, f'Difference (AIA {WL} A - Geo)', 'RdBu_r', -dmax, dmax, 'Delta EOF'),
         ]
         for ax, data, title, cmap, vmin, vmax, clabel in panels:
-            mesh = ax.pcolormesh(xglat_sdo, alt_km, data, cmap=cmap, vmin=vmin, vmax=vmax, shading='gouraud')
+            mesh = ax.pcolormesh(glat, alt_km, data, cmap=cmap, vmin=vmin, vmax=vmax, shading='gouraud')
             if cmap == 'nipy_spectral':
                 levels = np.linspace(max(0.05, float(np.min(data))), 0.99, 20)
-                ax.contour(xglat_sdo, alt_km, data, levels=levels, colors='w', linewidths=0.5)
+                ax.contour(glat, alt_km, data, levels=levels, colors='w', linewidths=0.5)
             ax.set_title(f'{title}\n{TIMESTAMP} UTC, lon={GLON} deg')
             ax.set_xlabel('Geographic latitude [deg]')
             fig.colorbar(mesh, ax=ax, label=clabel)
@@ -125,7 +138,7 @@ def main():
         return 1
 
     print(
-        f'PASS: {comp_png} '
+        f'PASS: {sdo_nc.name}, {geo_nc.name} '
         f'(shape={expected_shape}, sdo_min={of_sdo.min():.4f}, geo_min={of_geo.min():.4f}, '
         f'max_abs_diff={np.max(np.abs(of_sdo - of_geo)):.4f})'
     )

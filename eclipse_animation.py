@@ -1,16 +1,10 @@
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 Created on Wed Jan 20 11:21:50 2021
 
-@author: smrak@bu.edu
-"""
-
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Fri Feb  8 11:47:20 2019
-
-@author: smrak
+@author: Sebastijan Mrak <sebastijan.mrak@jhuapl.edu>
+(c) [2026] The Johns Hopkins University Applied Physics Laboratory LLC
 """
 from datetime import datetime, timedelta
 from eclipse import eio, utils
@@ -119,8 +113,8 @@ def main(startend =None, wl = 193, alt_km=None, glon=None,glat=None,
             eta = utils.parallactic_angle(sun.az, sun.dec, sun.alt, glat)
                 
             
-            # Rotation of the moon if ~100x faster than rotation of the Sun for the parallactinc angle
-            imrot =  ndimage.rotate(image, -np.rad2deg(eta), reshape=False) # --- takes about 3seconds to compute
+            # Positive angle rotates CW in origin='lower' to place Solar North at azimuth eta.
+            imrot = ndimage.rotate(image, np.rad2deg(eta), reshape=False)
             
             mmask = utils.moon_mask(imrot.shape[0], mx0*D.pixscale + D.x0, 
                                     my0*D.pixscale + D.y0, 
@@ -149,12 +143,8 @@ def main(startend =None, wl = 193, alt_km=None, glon=None,glat=None,
         plt.tight_layout()
         
         print ('Image {}/{}, t={}'.format(i+1, times.size, T))
-        if not os.path.exists(odir):
-            if platform.system() == 'Windows':
-                subprocess.call('mkdir "{}"'.format(odir), shell=True, timeout=1)
-            else:
-                subprocess.call('mkdir -p {}'.format(odir), shell=True, timeout=1)
-        plt.savefig(odir + "{}.png".format(T.strftime('%Y%m%d_%H%M%S')), DPI=200)
+        os.makedirs(odir, exist_ok=True)
+        plt.savefig(os.path.join(odir, "{}.png".format(T.strftime('%Y%m%d_%H%M%S'))), dpi=200)
         if plot:
             plt.show(fig)
         plt.close(fig)
