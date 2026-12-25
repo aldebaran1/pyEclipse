@@ -26,7 +26,7 @@ def main():
         return 1
     try:
         command = [
-            sys.executable, str(ROOT / 'dlSunImage.py'), TIMESTAMP, TIMESTAMP,
+            sys.executable, str(ROOT / 'download_solar_images_cli.py'), TIMESTAMP, TIMESTAMP,
             '--wl', '193', '--odir', str(SDO_DIR),
             '--jsoc-email', args.jsoc_email,
         ]

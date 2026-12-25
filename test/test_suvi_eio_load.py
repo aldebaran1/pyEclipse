@@ -26,7 +26,7 @@ def main():
 
     try:
         subprocess.run([
-            sys.executable, str(ROOT / 'dlSunImage.py'), SUVI_TIME,
+            sys.executable, str(ROOT / 'download_solar_images_cli.py'), SUVI_TIME,
             '--instrument', 'suvi', '--wl', '304', '--odir', str(SUVI_DIR),
         ], check=True)
         if not SUVI_FILE.is_file():
