@@ -126,7 +126,12 @@ Uniform eclipse with inflated solar radii by 10%
 
 ### Lateral cuts through a penumbra: Lat-alt projection
 
-Compute a lateral cut through a penumbra to analyze height dependence: tilt in the shadow as a function of latitude, spatial irregularities, etc. This functionality is not a command line interface, you need to adjust the input arguments in the code `geomask_latalt.py`
+Compute a 2-D latitude–altitude eclipse cut along a fixed longitude to analyze height dependence (shadow tilt with latitude, spatial irregularities, etc.) using `mask_latalt_cli.py`. Like `mask_lonlat_cli.py`, it supports both solar-image inputs (`--wl 193 --imdir ...`) and geometric disk approximation (`--wl geo --sunradii 1.15`), parallelizes across worker processes (`-j` / `--proc`), writes NetCDF outputs, and optionally saves PNG figures (`--plot`):
+
+`python mask_latalt_cli.py 2024-04-08T18:01 2024-04-08T18:01 -105 /path/to/output/latalt/ --imdir /path/to/sdoaia/ --wl 193 --glat 10 32 --dlat 0.5 --altkm 0 400 --dalt 20 --plot`
+
+For a geometric cut:
+`python mask_latalt_cli.py 2024-04-08T18:01 2024-04-08T18:01 -105 /path/to/output/latalt/ --wl geo --sunradii 1.15 --glat 10 32 --dlat 0.5 --altkm 0 400 --dalt 20 --plot`
 
 Here is an example profile:    
 ![e](https://github.com/aldebaran1/pyEclipse/blob/master/misc/lat_alt_2017.png)
