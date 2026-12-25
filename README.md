@@ -29,7 +29,7 @@ GOES-R SUVI telescope images coronal emissions at:
 - 304A
 
 SUVI downloads use the public NOAA GOES AWS S3 buckets to retrieve Level-1b
-data. `dlSunImage.py` searches GOES-16 through GOES-19, selects the nearest
+data. `download_solar_images_cli.py` searches GOES-16 through GOES-19, selects the nearest
 requested wavelength, and downloads ten consecutive images; `--instrument
 suvi16` restricts the search to GOES-16. The AWS CLI must be installed. For
 example, use `--instrument suvi --wl 304`.
@@ -40,7 +40,7 @@ Currently, the XRT images need to be downloaded manually, but pyEclipse reads th
 
 To download desired SDO AIA images in .fits format, 
 
-`python dlSunImage.py  2017-8-21T18:00  2017-8-21T18:15 --wl 335 --odir /path/to/your/directory/`
+`python download_solar_images_cli.py  2017-8-21T18:00  2017-8-21T18:15 --wl 335 --odir /path/to/your/directory/`
 
 This command will download AIA images at 335A taken between 18 and 18:10 UT to you output directory. If you want to download just the first image from the batch add `--first` flag in the command.
 
@@ -49,7 +49,7 @@ the direct JSOC export service. You need to register your email with JSOC. Follo
 tructions on http://jsoc.stanford.edu/ajax/register_email.html. The following command was verified to download a
 19.3 nm (193 A) AIA FITS image to `test/sdo/`:
 
-`python dlSunImage.py 2024-04-08T18:01 2024-04-08T18:01 --wl 193 --odir test/sdo/ --jsoc-email your.name@email.com`
+`python download_solar_images_cli.py 2024-04-08T18:01 2024-04-08T18:01 --wl 193 --odir test/sdo/ --jsoc-email your.name@email.com`
 
 These level 1 image `.fits` files are annotated. We utilze *Astropy* to read `fits` files as `astropy.io.fits.open(filname.fits)` and read the important metadata from the header:
 
@@ -58,6 +58,12 @@ These level 1 image `.fits` files are annotated. We utilze *Astropy* to read `fi
 `center_y = Data.header[CRPIX2] `   
 `pixel2arcsec = Data.header[CDELT1]`   
 `wavelength = Data.header[WAVELNTH]`
+
+#### Solar-north image rotation (`eio.load()`)
+
+Raw Level-1/1b solar FITS frames are not guaranteed to have solar north aligned with the top of the image. SDO AIA frames typically carry a small roll offset (`CROTA2`, generally within a fraction of a degree), while GOES-R SUVI is Earth-oriented rather than solar-north-oriented, so SUVI Level-1b images are rotated by the solar $P$-angle (up to $\pm 26.3^\circ$, recorded in `PC1_1`/`PC2_1` and `CROTA`). Downstream eclipse geometry and parallactic-angle rotations assume solar north is at the top of the image (`origin='lower'`).
+
+When loading AIA or SUVI images, `eio.load()` reads the WCS rotation angle from the FITS header (`atan2(PC2_1, PC1_1)` when the `PC` matrix is present, otherwise `CROTA2` or `CROTA`), rotates the image by `-crota` (counter-clockwise in `origin='lower'` coordinates) using `scipy.ndimage.rotate(..., reshape=False, order=1, cval=0.0)` so solar north points up, and transforms the sun-center coordinates (`x0`, `y0` from `CRPIX1`, `CRPIX2`) by the same rotation.
 
 The model takes into acount the altitude of an observer and a horizon, which also changes with altitude. This altitude dependance assumes *the Earth as a sphere*, which limits the model's accuracy at higher altitudes >~300 km and high solar zenith angles. Atmospehric refraction is parameterazed in pyEphem as a funcition of temperature, pressure and altitude. All these parameters are set default.
 
@@ -101,16 +107,16 @@ Example of a time series for August 2017 eclipse for parameters in the above com
 
 ### Eclipse mask 2-D / longitude-latitude
 
-Compute a lat/lon eclipse mask at a given altitude and time. Routines for computeing SDO-AIA and geometric masks have their own scripts. An eclipse mask for a uniform eclipse is computed pretty fast, it takes ~30 minutes to compute mask for a duration of an eclipse with a 5 minute time resolution. Computation od SDO AIA mask is considerably slower, becuase the Eclipse occultation funcion is computed as a ratio between the sum of all (unocculted) SDO AIA pixels devided by occulted SDO AIA pixels. This requres computation on 2D matrices of a size of 4096x4096 = 16.8M pixels for each observer's location. We make this computation only if a horizon or the moon apperars on the image. Othewise the finction returns 1 for SZA<90 and 0 for SZA>90. Horizon is continous.
+Compute a lat/lon eclipse mask at a given altitude and time using `mask_lonlat_cli.py`, which supports both solar-image inputs (`--instrument aia|suvi|eit|xrt`) and the uniform geometric disk approximation (`--wl geo` or `--instrument geo`). Both modes parallelize lat/lon bin calculations across worker processes (`-j` / `--proc`).
 
-Compute a 2D eclipse mask at 18:00UT on the 21th August 2017 using 211A image in /path/to/sdoaia/images/aia_filename.fits. Output mask is saved as a netCDF file.     
-`python sdomask_lonlat_cli.py 2017-8-21T18:00 2017-8-21T18:01 /path/to/output/aiamask/ --sdoaia /path/to/sdoaia/ --dlon 1 --dlat 1 --wl 211 --altkm 125`    
-`--dlon, --dlat` argumets set lon and lat resolution in degrees    
-`--tres` set at time resolution to compute masks between *time1 time2* arguments.
-`--sdodir` specify the directory where you have you sdo aia images  
+Compute a 2D eclipse mask at 18:00UT on 21 August 2017 using a 211A AIA image in `/path/to/sdoaia/`. Output mask is saved as a netCDF file:
+`python mask_lonlat_cli.py 2017-8-21T18:00 2017-8-21T18:01 /path/to/output/aiamask/ --imdir /path/to/sdoaia/ --dlon 1 --dlat 1 --wl 211 --altkm 125`
+`--dlon, --dlat` arguments set lon and lat resolution in degrees (floats supported).
+`--tres` sets the time resolution in minutes between *time1* and *time2*.
+`--imdir` (or `--sdodir`) specifies the directory containing the solar FITS images.
 
-For a geometrically symmetric eclipse masks type:     
-`python geomask_lonlat_cli.py 2017-8-21T18:00 2017-8-21T18:01 /path/to/output/geomask/ --sdoaia /path/to/sdoaia/ --dlon 1 --dlat 1 --sunradii 1.15 --altkm 125`    
+For a geometrically symmetric eclipse mask:
+`python mask_lonlat_cli.py 2017-8-21T18:00 2017-8-21T18:01 /path/to/output/geomask/ --wl geo --dlon 1 --dlat 1 --sunradii 1.15 --altkm 125`    
 
 Here are two examples:   
 SDO AIA 94A Penumbra at 150 km   
@@ -205,7 +211,7 @@ Combine existing wavelength maps (one output per timestamp; existing outputs
 are skipped, preserving the main checkout's local behavior):
 
 ```sh
-python mask_to_fism2_input.py /path/to/masks --altkm 150 --odir /path/to/combined
+python consolidate_masks_cli.py /path/to/masks --altkm 150 --odir /path/to/combined
 ```
 
 Download a day without processing masks:
