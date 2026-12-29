@@ -14,7 +14,7 @@ PyEclipse is a pythonic software framework for computing solar eclipses. The uni
 ### How To Cite
 
 For the use of software:
-- Sebastijan Mrak. (2026). aldebaran1/pyEclipse: v0.2.0 (Version v0.2.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.7044996
+- Sebastijan Mrak, & gromeo. (2026). aldebaran1/pyEclipse: FISM2-Eclipse (Version v0.2.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25735249
 For refernce to eclipse masks:
 - Mrak, S., Zhu, Q., Deng, Y., Dammasch, I. E., Dominique, M., Hairston, M. R., Nishimura, Y., & Semeter, J. (2022). Modeling Solar Eclipses at Extreme Ultra Violet Wavelengths and the Effects of Nonuniform Eclipse Shadow on the Ionosphere-Thermosphere system. Journal of Geophysical Research: Space Physics, e2022JA031058. https://doi.org/10.1029/2022JA031058
 For reference to FISM2-Eclipse Irradiance:
