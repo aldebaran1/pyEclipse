@@ -8,6 +8,7 @@ dist/
 *.part
 nohup*
 /test/output/
+/test/trajectory/
 /test/sdo/
 /test/suvi/
 /test/sdo_suvi_comparison.png
