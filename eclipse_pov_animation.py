@@ -13,6 +13,7 @@ from scipy import ndimage
 import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 import os, platform, subprocess
+import sys
 from argparse import ArgumentParser
 from dateutil import parser
 
@@ -150,10 +151,10 @@ def main(startend =None, wl = 193, alt_km=None, glon=None,glat=None,
         plt.close(fig)
         
     if animation:
-        if platform.system() == 'Windows':
-            subprocess.call('python animation.py "{}" -f 5'.format(odir), shell=True, timeout=60)
-        else:
-            subprocess.call('python animation.py {} -f 5'.format(odir), shell=True, timeout=60)
+        movie_script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    'eclipse_mask_animpation.py')
+        subprocess.run([sys.executable, movie_script, odir, '-f', '5'],
+                       check=True, timeout=60)
         
 if __name__ == '__main__':
     p = ArgumentParser()

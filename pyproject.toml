@@ -39,8 +39,10 @@ classifiers = [
 
 [project.optional-dependencies]
 video = ["opencv-python"]
+tlsm = ["wget"]
+geomagnetic = ["apexpy", "scikit-image", "igrf"]
 dev = ["pytest", "ruff"]
-all = ["opencv-python", "pytest", "ruff"]
+all = ["opencv-python", "wget", "apexpy", "scikit-image", "igrf", "pytest", "ruff"]
 
 [project.urls]
 Homepage = "https://github.com/aldebaran1/pyEclipse"
@@ -58,7 +60,8 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-fism = ["cfg/*.yml", "config/*.config", "input/*", "bin/*.py"]
+fism = ["cfg/*.yml", "cfg/*.sav"]
+"fism.tlsm" = ["README.md", "cfg/*.config", "input/*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "eclipse.__version__" }

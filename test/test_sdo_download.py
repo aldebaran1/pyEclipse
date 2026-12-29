@@ -31,7 +31,7 @@ def main():
             '--jsoc-email', args.jsoc_email,
         ]
         subprocess.run(command, check=True)
-        downloaded = list(SDO_DIR.glob('*.fits'))
+        downloaded = list(SDO_DIR.glob('aia.lev1_euv_12s.2024-04-08T180106Z.193.image_lev1.fits'))
         if not downloaded:
             raise ValueError('no AIA FITS was downloaded')
         wavelength = fits.getheader(downloaded[-1], 1)['WAVELNTH']

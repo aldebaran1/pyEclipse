@@ -1,3 +1,5 @@
+"""Assemble sequential eclipse image frames into an MP4 movie."""
+
 import cv2
 import os
 from argparse import ArgumentParser

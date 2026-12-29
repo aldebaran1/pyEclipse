@@ -10,14 +10,20 @@ PyYAML
 matplotlib
 
 # Solar image retrieval (SunPy Fido / VSO / JSOC)
-sunpy
+sunpy[net]
 parfive
 drms
 zeep
 lxml
 beautifulsoup4
 tqdm
-wget
 
 # Map visualization (nc2png_cli.py)
 Cartopy
+# PyPI only provides 0.0.1; the mapping CLI uses the upstream 0.5.0 API.
+cartomap @ git+https://github.com/aldebaran1/cartomap.git@ffc54a3837033031e0d3f5c12e3c0811d4c471f3
+
+# Optional dependencies are declared in pyproject.toml:
+# video: opencv-python; tlsm: wget; geomagnetic: apexpy, scikit-image, igrf;
+# dev: pytest, ruff. Install .[all] for all of these features.
+# SUVI downloads also require the separately installed AWS CLI on PATH.

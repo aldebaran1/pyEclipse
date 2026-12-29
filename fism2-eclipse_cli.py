@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate FISM_MASKED_*.nc4 eclipse spectra; run from any directory."""
+"""Generate FISM2-Eclipse spectra as FISM_MASKED_*.nc4; run from any directory."""
 from pathlib import Path
 import sys
 

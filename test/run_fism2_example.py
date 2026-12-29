@@ -63,7 +63,7 @@ def main():
     try:
         verify_inputs()
         output_dir = args.output_dir.expanduser().resolve()
-        command = [sys.executable, str(ROOT / 'fism_for_eclipse.py'),
+        command = [sys.executable, str(ROOT / 'fism2-eclipse_cli.py'),
                    '--yd', '20240408', '--archive', str(HERE),
                    '--msk_fl', str(HERE / '20240408180000_150km_alleof.nc'),
                    '--config', str(ROOT / 'src/fism/cfg/fism_for_eclipse.yml'),

@@ -11,7 +11,7 @@ python test/run_fism2_example.py
 ```
 
 The script also works when invoked by its absolute path from another directory.
-It uses the same Python interpreter to run the root `fism_for_eclipse.py` CLI,
+It uses the same Python interpreter to run the root `fism2-eclipse_cli.py` CLI,
 checks input checksums, and validates the resulting spectra and binned products.
 No Box mount or network access is needed after these files have been copied.
 If dependencies are missing, install the project with `python -m pip install -e .`.
@@ -27,10 +27,11 @@ to save elsewhere.
 | `20240408180000_150km_alleof.nc` | Consolidated wavelength-dependent remaining-irradiance fractions and solar zenith angles | `Eclipse_20240408/mask/fism2-input/20240408180000_150km_alleof.nc` |
 
 `inputs.json` records the original paths, file sizes and SHA-256 checksums.
-Proxy calibration files are bundled in `src/fism/input/` and installed with
-the software package; they are not test inputs. The CLI resolves relative
+The primary proxy calibration is bundled in `src/fism/cfg/` and installed with
+the software package; it is not a test input. The CLI resolves relative
 proxy filenames there, or accepts an absolute calibration path in the YAML
-configuration. The FUV proxy calibration is not required by the current pipeline.
+configuration. The unused FUV proxy calibration, legacy reference spectra, and
+cross-section tables are isolated under `src/fism/tlsm/input/`.
 
 The output contains the full masked spectrum at the root and the `euvac`,
 `sb_tgcm`, and `sb_waccm` groups with 59, 37, and 24 bins, respectively.
