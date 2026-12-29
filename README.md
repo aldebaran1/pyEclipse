@@ -39,14 +39,22 @@ GOES-R SUVI telescope images coronal emissions at:
 - 131A
 - 171A
 - 195A
-- 285A
+- 284A
 - 304A
 
 SUVI downloads use the public NOAA GOES AWS S3 buckets to retrieve Level-1b
 data. `download_solar_images_cli.py` searches GOES-16 through GOES-19, selects the nearest
-requested wavelength, and downloads ten consecutive images; `--instrument
-suvi16` restricts the search to GOES-16. The AWS CLI must be installed. For
-example, use `--instrument suvi --wl 304`.
+requested wavelength, and downloads ten consecutive images.
+`--instrument suvi16` restricts the search to GOES-16. For example, use
+`--instrument suvi --wl 304`.
+
+If `aws` is available on `PATH`, the downloader uses unsigned AWS CLI commands.
+Otherwise it automatically uses Python's standard library to list the same
+public S3 buckets over HTTPS, including paginated results, and stream the FITS
+files to disk. Neither path requires AWS credentials, and the Python fallback
+requires no AWS CLI, SDK, or additional Python dependencies. Existing files are
+reused; failed native downloads remove their temporary files rather than
+leaving incomplete FITS files in the cache.
 
 TO DO: add capability to download Honode XRT synoptic maps from https://solar.physics.montana.edu/HINODE/XRT/SCIA/synop_official/
 
@@ -105,9 +113,10 @@ Optional features can be installed separately:
 | `python -m pip install -e ".[all]"` | All optional features above |
 
 The geomagnetic packages can require a Fortran compiler or other native build
-tools. SUVI acquisition additionally requires the separately installed
+tools. SUVI acquisition can optionally use the separately installed
 [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
-on `PATH`; no AWS credentials are needed for the public NOAA buckets. Cartopy
+on `PATH`; without it, native Python HTTPS is used automatically. No AWS
+credentials are needed for the public NOAA buckets. Cartopy
 may download Natural Earth map data on first use.
 
 Import the functionalities in your python codes as   

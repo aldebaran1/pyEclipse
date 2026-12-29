@@ -26,4 +26,4 @@ cartomap @ git+https://github.com/aldebaran1/cartomap.git@ffc54a3837033031e0d3f5
 # Optional dependencies are declared in pyproject.toml:
 # video: opencv-python; tlsm: wget; geomagnetic: apexpy, scikit-image, igrf;
 # dev: pytest, ruff. Install .[all] for all of these features.
-# SUVI downloads also require the separately installed AWS CLI on PATH.
+# SUVI uses the AWS CLI if available, otherwise standard-library HTTPS (no extra dependency).
