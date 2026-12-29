@@ -49,7 +49,7 @@ def main():
             ], check=True)
 
         aia = eio.load(folder=str(aia_files[-1]), wl=304, instrument='aia')
-        # SUVI defaults average observations within 10 minutes, median-filter twice,
+        # SUVI defaults average the ten nearest observations, median-filter twice,
         # and zero its lowest 10% of pixel values.
         suvi = eio.load(folder=str(SUVI_DIR), wl=304, time=TIMESTAMP, instrument='suvi')
         aia_key = next(name for name in aia.data_vars if name.startswith('AIA304'))

@@ -12,7 +12,7 @@ from dateutil import parser
 import xarray
 import os
 import urllib
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 from typing import Union
 from numpy import float64, pi, array, ones, arange
 from astropy.io import fits
@@ -147,23 +147,35 @@ def get_filename(folder, wl, time, instrument, sn=None):
 
 
 def get_suvi_filenames(folder, wl, time, sn=None):
-    """Return SUVI Level-1b FITS files within ten minutes of ``time``."""
+    """Return up to ten nearest matching SUVI FITS files, closest first.
+
+    Rank header DATE-OBS values on either side of time without a time cutoff.
+    Ties prefer earlier observations, then filenames. Use all matching files
+    when fewer than ten are available.
+    """
     if isinstance(time, str):
         time = parser.parse(time)
+    if time.tzinfo is not None:
+        time = time.astimezone(timezone.utc).replace(tzinfo=None)
+    wl = int(wl)
     candidates = []
     for filename in glob(os.path.join(folder, '*.fits')):
         try:
             header = fits.getheader(filename, 0)
+            if round(header['WAVELNTH']) != wl:
+                continue
             observed = parser.parse(header['DATE-OBS'])
+            if observed.tzinfo is not None:
+                observed = observed.astimezone(timezone.utc).replace(tzinfo=None)
             satellite = int(os.path.basename(filename).split('_G')[1].split('_')[0])
-        except (KeyError, IndexError, ValueError):
+        except (KeyError, IndexError, ValueError, OSError):
             continue
-        if (round(header['WAVELNTH']) == wl and (sn is None or satellite == sn)
-                and abs(observed - time) <= timedelta(minutes=10)):
+        if sn is None or satellite == sn:
             candidates.append((observed, filename))
     if not candidates:
-        raise FileNotFoundError(f'No SUVI {wl}A images found within 10 minutes of {time}')
-    return [filename for _, filename in sorted(candidates)]
+        raise FileNotFoundError(f'No matching SUVI {wl}A images found in {folder}')
+    nearest = sorted(candidates, key=lambda item: (abs(item[0] - time), item[0], item[1]))[:10]
+    return [filename for _, filename in nearest]
 
 def load(folder: str = None, 
            wl: Union[int, str] = 193, 

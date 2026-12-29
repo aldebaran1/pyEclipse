@@ -56,6 +56,15 @@ requires no AWS CLI, SDK, or additional Python dependencies. Existing files are
 reused; failed native downloads remove their temporary files rather than
 leaving incomplete FITS files in the cache.
 
+When loading a SUVI directory, `eio.load(..., instrument='suvi', time=...)`
+averages the ten available images nearest the requested time (`--imtime` in
+`mask_lonlat_cli.py`), using each file's `DATE-OBS` header. Selection considers
+both earlier and later observations without a fixed ten-minute cutoff and
+filters by wavelength and, when specified, GOES satellite number. If fewer
+than ten matching images exist, all available matches are used. Metadata comes
+from the closest image. The mean is then processed with two 3x3 median-filter
+passes and the configured bottom-percentile cutoff (10 by default).
+
 TO DO: add capability to download Honode XRT synoptic maps from https://solar.physics.montana.edu/HINODE/XRT/SCIA/synop_official/
 
 Currently, the XRT images need to be downloaded manually, but pyEclipse reads the data with eio.load('hinode_image.fits')
