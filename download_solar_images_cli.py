@@ -93,8 +93,14 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
                  f's3://noaa-goes{satellite_number}/{filename}', odir], check=True)
     else:
         if instrument == 'aia' and jsoc_email:
+            if wl == 4500:
+                series = 'aia.lev1_vis_1h'
+            elif wl in (1600, 1700):
+                series = 'aia.lev1_uv_24s'
+            else:
+                series = 'aia.lev1_euv_12s'
             result = Fido.search(attrs_time,
-                                 a.jsoc.Series('aia.lev1_euv_12s'),
+                                 a.jsoc.Series(series),
                                  a.jsoc.Segment('image'),
                                  a.Wavelength(wl * u.angstrom),
                                  a.jsoc.Notify(jsoc_email))
