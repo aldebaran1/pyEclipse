@@ -49,8 +49,8 @@ def main():
             ], check=True)
 
         aia = eio.load(folder=str(aia_files[-1]), wl=304, instrument='aia')
-        # SUVI defaults average the ten nearest observations, median-filter twice,
-        # and zero its lowest 10% of pixel values.
+        # SUVI takes the pixelwise median of ten nearest observations, filters
+        # once, and applies a positive-pixel p10 cutoff without a radius mask.
         suvi = eio.load(folder=str(SUVI_DIR), wl=304, time=TIMESTAMP, instrument='suvi')
         aia_key = next(name for name in aia.data_vars if name.startswith('AIA304'))
         suvi_key = next(name for name in suvi.data_vars if name.startswith('SUVI304'))
@@ -59,16 +59,18 @@ def main():
 
         figure, axes = plt.subplots(1, 2, figsize=(16, 8))
         panels = (
-            (axes[0], aia[aia_key].values, 'SDO AIA 304 A', aia.attrs['time'], 1000),
-            (axes[1], suvi[suvi_key].values, 'GOES SUVI 304 A', suvi.attrs['time'], 200),
+            (axes[0], aia[aia_key].values, 'SDO AIA 304 A', aia.attrs['time'], 1000,
+             aia[aia_key].attrs.get('units') or 'counts'),
+            (axes[1], suvi[suvi_key].values, 'GOES SUVI 304 A', suvi.attrs['time'], 200,
+             suvi[suvi_key].attrs.get('units') or 'image units'),
         )
-        for axis, data, label, time, maximum in panels:
+        for axis, data, label, time, maximum, units in panels:
             plot = axis.imshow(data, origin='lower', aspect='equal', vmin=0, vmax=maximum,
                                cmap='gist_stern')
             axis.set_title(f'{label}\n{time}')
             axis.set_axis_off()
             colorbar = figure.colorbar(plot, ax=axis, fraction=0.046, pad=0.04)
-            colorbar.set_label('counts')
+            colorbar.set_label(units)
         PLOT_FILE.parent.mkdir(parents=True, exist_ok=True)
         figure.savefig(PLOT_FILE, dpi=200)
         plt.close(figure)

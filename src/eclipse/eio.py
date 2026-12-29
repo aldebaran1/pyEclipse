@@ -177,7 +177,24 @@ def get_suvi_filenames(folder, wl, time, sn=None):
     nearest = sorted(candidates, key=lambda item: (abs(item[0] - time), item[0], item[1]))[:10]
     return [filename for _, filename in nearest]
 
-def load(folder: str = None, 
+
+def _threshold_suvi_image(image, percentile=10):
+    """Threshold finite positive SUVI pixels without any spatial/radius condition."""
+    if not 0 <= percentile <= 100:
+        raise ValueError('bottom_percentile must be between 0 and 100')
+    cleaned = np.array(image, dtype=float64, copy=True)
+    positive = cleaned[np.isfinite(cleaned) & (cleaned > 0)]
+    cutoff = float(np.percentile(positive, percentile)) if percentile > 0 and positive.size else 0.0
+    total = float(np.nansum(cleaned))
+    metadata = {'suvi_percentile': float(percentile), 'suvi_percentile_threshold': cutoff}
+    if percentile > 0:
+        cleaned[cleaned <= cutoff] = 0
+    metadata['suvi_removed_flux_fraction'] = ((total - float(np.nansum(cleaned))) / total
+                                              if total > 0 else 0.0)
+    return cleaned, metadata
+
+
+def load(folder: str = None,
            wl: Union[int, str] = 193, 
            time: Union[datetime, str] = None,
            sn: int = None,
@@ -208,9 +225,6 @@ def load(folder: str = None,
     # bitpix = FITS[ix].header['BITPIX']
     if instrument.lower() in ('aia', 'suvi') :
         imtime = parser.parse(header['DATE-OBS'])
-    # elif instrument.lower() in ('suvi'):
-        # print(FITS[ix].header)
-        # imtime = parser.parse(FITS[ix].header['DATE_OBS'])
     elif instrument.lower() in ('xrt', 'eit'):
         imtime = parser.parse(FITS[ix].header['DATE_OBS'])
     else:
@@ -232,8 +246,11 @@ def load(folder: str = None,
     #assert (FITS[ix].header['BITPIX'] == bitpix), 'Assure the data encoded with uint-16bit'
     
     if suvi_files is not None:
-        im = np.nanmean([float64(fits.open(filename)[ix].data.squeeze())
-                         for filename in suvi_files], axis=0)
+        images = []
+        for filename in suvi_files:
+            with fits.open(filename) as frame:
+                images.append(np.array(frame[ix].data.squeeze(), dtype=float64, copy=True))
+        im = np.nanmedian(images, axis=0)
     else:
         im = float64(FITS[ix].data.squeeze())
     if instrument in ('eit', 'EIT'):
@@ -242,12 +259,8 @@ def load(folder: str = None,
     im[im < 0] = 0
     im[im > 2**16] = 0
     if instrument.lower() == 'suvi':
-        if not 0 <= bottom_percentile <= 100:
-            raise ValueError('bottom_percentile must be between 0 and 100')
         if suvi_filter:
-            im = ndimage.median_filter(ndimage.median_filter(im, 3), 3)
-        if bottom_percentile > 0:
-            im[im <= np.nanpercentile(im, bottom_percentile)] = 0
+            im = ndimage.median_filter(im, 3)
     if instrument.lower() == 'xrt':
         im[im < xrt_treshold] = 0
         im = ndimage.median_filter(ndimage.median_filter(im, 3), 3)
@@ -279,16 +292,24 @@ def load(folder: str = None,
             dy = (imy0 - 1.0) - cy
             imx0 = cx + dx * np.cos(rad) + dy * np.sin(rad) + 1.0
             imy0 = cy - dx * np.sin(rad) + dy * np.cos(rad) + 1.0
+    if instrument.lower() == 'suvi':
+        im, processing = _threshold_suvi_image(im, percentile=bottom_percentile)
+        processing.update(suvi_reduction='nanmedian' if suvi_files is not None else 'single',
+                          suvi_image_count=len(suvi_files) if suvi_files is not None else 1)
     # Construct  xarray for easier data manipulation and access
     D = xarray.Dataset({f'{instrument.upper()}{wl}': (('x', 'y'), im)})
+    D[f'{instrument.upper()}{wl}'].attrs['units'] = header.get('BUNIT', 'image units')
     D.attrs['time'] = imtime
     D.attrs['x0'] = imx0
     D.attrs['y0'] = imy0
     D.attrs['pxarcsec'] = pixel2arcsec
     D.attrs['pixscale'] = oneradian_arcsec / pixel2arcsec
+    if instrument.lower() == 'suvi':
+        D.attrs.update(processing)
+        D.attrs['suvi_intensity_units'] = header.get('BUNIT', 'image units')
     if instrument.lower() == 'xrt':
         D.attrs['mode'] = FITS[ix].header['EC_FW1_']
-    
+    FITS.close()
     return D
 
 #def sunaia(folder: str = None, 

@@ -1,4 +1,4 @@
-"""Offline tests for nearest-ten SUVI selection and averaging."""
+"""Offline tests for nearest-ten SUVI selection and median compositing."""
 
 from datetime import datetime, timedelta
 from astropy.io import fits
@@ -35,7 +35,9 @@ def test_selects_ten_closest_without_ten_minute_cutoff(tmp_path):
 
     dataset = eio.load(str(tmp_path), wl='304', time=TARGET, instrument='suvi',
                        suvi_filter=False, bottom_percentile=0)
-    np.testing.assert_allclose(dataset['SUVI304.0'].values, np.mean(np.arange(1, 11) ** 2))
+    np.testing.assert_allclose(dataset['SUVI304.0'].values, np.median(np.arange(1, 11) ** 2))
+    assert dataset.attrs['suvi_reduction'] == 'nanmedian'
+    assert dataset.attrs['suvi_image_count'] == 10
     assert dataset.attrs['time'] == TARGET - timedelta(minutes=5)
 
 

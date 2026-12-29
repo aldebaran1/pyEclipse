@@ -57,13 +57,25 @@ reused; failed native downloads remove their temporary files rather than
 leaving incomplete FITS files in the cache.
 
 When loading a SUVI directory, `eio.load(..., instrument='suvi', time=...)`
-averages the ten available images nearest the requested time (`--imtime` in
+combines the ten available images nearest the requested time (`--imtime` in
 `mask_lonlat_cli.py`), using each file's `DATE-OBS` header. Selection considers
 both earlier and later observations without a fixed ten-minute cutoff and
 filters by wavelength and, when specified, GOES satellite number. If fewer
 than ten matching images exist, all available matches are used. Metadata comes
-from the closest image. The mean is then processed with two 3x3 median-filter
-passes and the configured bottom-percentile cutoff (10 by default).
+from the closest image. The images are combined with a pixelwise temporal
+median (`np.nanmedian(..., axis=0)`), followed by one 3x3 median-filter pass
+and solar-north rotation. No radius-based mask, annular background estimate,
+or off-disk rejection condition is applied.
+
+The final percentile cutoff defaults to **10** and is measured from finite
+positive filtered pixels so zero padding does not dominate its value.
+Set `bottom_percentile` in `eio.load()` or
+`--suvi-percentile` in the lon/lat and time-mask CLIs to override it. Disable
+median filtering with `suvi_filter=False` and percentile rejection with
+`bottom_percentile=0`. Metadata records `suvi_reduction`, `suvi_image_count`,
+the percentile cutoff, and the fraction of flux removed by thresholding.
+A temporal median reduces sensitivity to outlier exposures but is not a
+stray-light calibration or a replacement for exposure-quality screening.
 
 TO DO: add capability to download Honode XRT synoptic maps from https://solar.physics.montana.edu/HINODE/XRT/SCIA/synop_official/
 
@@ -147,16 +159,55 @@ Example of a POV EUV eclipse at 19.3 nm doe 2017 Eclipse:
 
 Compute the eclipse occultation as a function of time for a desired geographic location (glon, glat, galt) and eclipse mode. Choose between SDO AIA wavelengths you downloaded previously or GEOmetricaly uniform sun with adjustable solar radii. The timeseries profile is saved into a netCDF file by default.
 
-`
-pyhton mask_time_cli.py 2017-8-21T16:00 2017-8-21T19:45 -100 40.8 0 /path/to/output/directory/mask.nc --altkm 0 --tres 60 --sdodir /path/to/sdoaia/images/ --wl 94 193 211 geo --plot --srad 1.15
-`
+```sh
+python mask_time_cli.py 2017-8-21T16:00 2017-8-21T19:45 -100 40.8 /path/to/output/directory/ --altkm 0 --tres 60 --imdir /path/to/sdoaia/images/ --wl 94 193 211 geo --plot --srad 1.15
+```
 
 `--plot` option plots the output in the console  
 `--save` option does not save the output to data  
-`--wl` takes >1 argument. `--wl 94 193 211 geo` computes 4 profiles in the given order
+`--wl` accepts one or more arguments. `--wl 94 193 211 geo` computes 4 profiles in the given order.
+`--instrument aia` or `--instrument suvi` selects the image source, and
+`--imtime` selects the source-image time independently of the modeled times.
+Saved channel values are remaining irradiance fractions (EOF); eclipse
+attenuation is `1 - EOF`, not geometric eclipse magnitude.
+
+Run `python test/test_mask_time_comparison.py` for a matched AIA/SUVI 304 A
+comparison at the 2024-04-08 greatest-eclipse location. It reuses cached FITS
+images, downloads only missing inputs, runs both time-series CLIs, and saves
+the comparison PNG and NetCDF under `test/output/aia_suvi_time/`. If the AIA
+image is missing, supply `--jsoc-email` or set `JSOC_EMAIL`.
 
 Example of a time series for August 2017 eclipse for parameters in the above command.
 ![b](https://github.com/aldebaran1/pyEclipse/blob/master/misc/time_series_2017.png)
+
+#### AIA Versus SUVI at 304 A
+
+The figure below compares the loaded, solar-north-up **SDO AIA** and
+**GOES-16 SUVI** 304 A images and their modeled eclipse attenuation on
+2024-04-08. Both calculations use the same observer at **25.286667 N,
+104.138333 W, sea level**, sampled every **30 seconds**.
+
+![AIA and SUVI 304 A input images, eclipse attenuation, and their difference](misc/sdo_suvi_comp_304A.png)
+
+Panels **A-B** show the input images on the same angular field of view, with
+independent square-root intensity scales for visibility; gray outside the AIA
+footprint is not observed data. AIA uses a single image, while SUVI uses the
+pixelwise temporal median of the ten nearest images, one 3x3 spatial median
+filter, and a **10th-percentile cutoff over finite positive pixels**. No
+radius-based mask is applied.
+
+Panel **C** shows the resulting attenuation (`1 - EOF`) computed from the
+unscaled full-frame images, and panel **D** shows AIA minus SUVI in percentage
+points. Peak attenuation is **94.49% for AIA** and **96.10% for SUVI**, both at
+18:17:30 UTC on this sampling grid. The maximum difference over the time series
+is **1.62 percentage points**. This illustrates the impact of image selection
+and processing; it is not an absolute cross-calibration of the instruments.
+
+Reproduce the figure from the repository root (cached FITS inputs are reused):
+
+```sh
+python test/test_mask_time_comparison.py --suvi-percentile 10 --figure misc/sdo_suvi_comp_304A.png
+```
 
 ### Eclipse mask 2-D / longitude-latitude
 

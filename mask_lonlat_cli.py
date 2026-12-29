@@ -129,7 +129,7 @@ def _run_geo(times, odir, glon, glat, glon_grid, glat_grid, alt_km, ghgt, srad_f
 def main(startend, odir, tsdo=None, glonlim=[-180,180], glatlim=[-90,90], alt_km=0, 
          wl=193, dlon=1, dlat=1, dt=10, j=1,
          aiafolder=None, instrument='aia', parallactic_angle=False, sn=None,
-         srad_fact=1.0, config_path=None
+         srad_fact=1.0, config_path=None, suvi_percentile=10
          ):
     """
     Compute 2-D longitude/latitude eclipse occultation factor masks.
@@ -175,7 +175,7 @@ def main(startend, odir, tsdo=None, glonlim=[-180,180], glatlim=[-90,90], alt_km
     if tsdo is None:
         tsdo = startend[0]
     SUN = eio.load(folder=aiafolder, wl=wl, time=parser.parse(tsdo), 
-                   instrument=instrument, sn=sn)
+                   instrument=instrument, sn=sn, bottom_percentile=suvi_percentile)
     x0, y0 = SUN.x0, SUN.y0
     
     rad2pix = SUN.pixscale
@@ -259,6 +259,8 @@ if __name__ == '__main__':
     p.add_argument('-w', '--wl', help='Wavelength in Angstrom (e.g. 193, 304) or "geo" for geometric approximation. Default=193', default='193', type=str)
     p.add_argument('--altkm', help='altitude in km', default=350, type=int)
     p.add_argument('--sn', help='GOES satellite number (optional for SUVI)', default=None, type=int)
+    p.add_argument('--suvi-percentile', type=float, default=10,
+                   help='SUVI positive-pixel percentile cutoff after filtering (default: 10)')
     p.add_argument('-i', '--instrument', help='aia, suvi, eit, xrt, or geo. Default=aia', default='aia', type=str)
     p.add_argument('-s', '--sunradii', help='Solar radii inflation factor for geometric mode (default=1.0)', default=1.0, type=float)
     p.add_argument('-j', '--proc', help='Number of parallel worker processes', default=10, type=int)
@@ -271,6 +273,7 @@ if __name__ == '__main__':
              glonlim=P.glon, glatlim=P.glat, dlon=P.dlon, dlat=P.dlat,
              wl=P.wl, alt_km=P.altkm, aiafolder=P.imdir, j=P.proc,
              instrument=P.instrument, sn=P.sn, parallactic_angle=P.eta,
-             srad_fact=P.sunradii, config_path=P.config)
+             srad_fact=P.sunradii, config_path=P.config,
+             suvi_percentile=P.suvi_percentile)
     except (OSError, ValueError) as error:
         p.error(str(error))

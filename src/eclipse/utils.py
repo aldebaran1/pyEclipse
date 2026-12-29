@@ -435,10 +435,15 @@ def eof_time_sdo(SDO, t0, t1=None, glon=0, glat=0, ghgt=0, wl=193, dm=10,ds=0):
     imsdo = SDO[list(SDO.variables)[0]].values
     if instrument == 'EIT':
         imsdo = np.subtract(ndimage.rotate(imsdo, 180), 900)
+    total_flux = float(np.nansum(imsdo))
+    row_cumsum = np.empty((imsdo.shape[0], imsdo.shape[1] + 1), dtype=np.float64)
+    row_cumsum[:, 0] = 0.0
+    np.cumsum(np.nan_to_num(imsdo, nan=0.0), axis=1, out=row_cumsum[:, 1:])
     for i,T in enumerate(times):
         if (i+1)%10 == 0:
             print ("Processing {}/{}".format(i+1, times.size))
-        OF[i] = mask_sdo_ephem(T, glon, glat, ghgt, SDO.x0, SDO.y0, imsdo, SDO.pixscale)
+        OF[i] = mask_sdo_ephem(T, glon, glat, ghgt, SDO.x0, SDO.y0, imsdo, SDO.pixscale,
+                               row_cumsum=row_cumsum, total_flux=total_flux)
     return times, OF
 
 def mask_lonlat_sdo(SDO, T, glon, glat, ghgt, wl=193, verbose=False):
