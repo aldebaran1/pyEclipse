@@ -73,7 +73,28 @@ Install the software framework
 
 The core packages are in `src/eclipse/` and `src/fism/`. Install the project
 once before running the eclipse scripts from this checkout. The FISM2 master
-script is `fism_for_eclipse.py` in the repository root.
+script is `fism2-eclipse_cli.py` in the repository root.
+
+Runtime dependencies are listed in `requirements.txt` and loaded by
+`pyproject.toml`. This includes Cartopy and `cartomap` for `nc2png_cli.py`.
+`cartomap` is installed from a pinned GitHub revision providing its 0.5.0 API;
+the older PyPI release is not used. Git must be available during installation.
+
+Optional features can be installed separately:
+
+| Command | Additional dependencies and purpose |
+| --- | --- |
+| `python -m pip install -e ".[video]"` | OpenCV for `eclipse_mask_animpation.py` and `eclipse_pov_animation.py --animation` |
+| `python -m pip install -e ".[tlsm]"` | Python `wget` for historical TLSM downloads |
+| `python -m pip install -e ".[geomagnetic]"` | `apexpy`, `scikit-image`, and `igrf` for geomagnetic/conjugate mapping scripts |
+| `python -m pip install -e ".[dev]"` | `pytest` and Ruff |
+| `python -m pip install -e ".[all]"` | All optional features above |
+
+The geomagnetic packages can require a Fortran compiler or other native build
+tools. SUVI acquisition additionally requires the separately installed
+[AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
+on `PATH`; no AWS credentials are needed for the public NOAA buckets. Cartopy
+may download Natural Earth map data on first use.
 
 Import the functionalities in your python codes as   
 `from eclipse import utils,eio`
@@ -82,8 +103,8 @@ Import the functionalities in your python codes as
 
 Compute the visual eclipse transion for an observer's geolocation: *glon, glat, galt*. The Eclipse POV can be computed using SDO AIA images or assuming a uniform Sun with adjustable solar radii. POV Eclipse images are computed in a horizontal coordinate systems, also known as Altitude/azimute system. In this orientation, obserers pespectice is fixed in time and geolocation causing apparent roration of the Sun due to an (changing) angle between observer's zenith and Sun's north. This sngle is known as the parallactic angle. The parallactic angle was verificated against Peater Meadows routine and software *Helio*[1].  
 
-`python eclipse_animation.py 2017-8-21T16:00 2017-8-21T20:00 -100 40.7 0 --dt 5 --wl 171 --odir /path/to/your/directory/pov/ --animation`     
-`--animation` creates a .mp4 file. This functionality requres *py-lapse* package [2]    
+`python eclipse_pov_animation.py 2017-8-21T16:00 2017-8-21T20:00 -100 40.7 0 --dt 5 --wl 171 --odir /path/to/your/directory/pov/ --animation`
+`--animation` creates an MP4 file using `eclipse_mask_animpation.py` and OpenCV (`python -m pip install -e ".[video]"`).
 `--wl` specifies the desired wavelength. Choose `geo` to create POV for uniform eclipse.     
 `--srad` spacifies the solar radii for uniform eclipse. Defualt is 1.0. Set it to 1.15, that is inflating the solar radii by 15% to get maximum elcipse of ~0.9. Depending on solar activity.
 
@@ -144,7 +165,7 @@ samples, and integrates the masked spectra into configurable GITM/EUVAC,
 TLSM, and WACCMX bins. It writes `FISM_MASKED_YYYYMMDD_HHMMSS.nc4` files.
 Masks represent the remaining irradiance: 1 is unobscured and 0 is fully blocked.
 
-The master script is [`fism_for_eclipse.py`](fism_for_eclipse.py). The supported
+The master script is [`fism2-eclipse_cli.py`](fism2-eclipse_cli.py). The supported
 Python API and CLI are in `src/fism/fism2.py` and `src/fism/cli.py`.
 
 #### Quick start: consolidated EOFs and a FISM2 SAV file
@@ -159,14 +180,14 @@ python test/run_fism2_example.py --overwrite
 This uses `test/20240408180000_150km_alleof.nc` and
 `test/2024/FISM_60sec_2024099_v02_01.sav` to produce and validate
 `test/output/FISM_MASKED_20240408_180000.nc4`. The proxy calibration `.sav`
-files are installed with the package in `src/fism/input/`; they do not belong
+file is installed with the package in `src/fism/cfg/`; it does not belong
 in `test/` or the daily FISM2 archive. The example requires no network access,
 uses roughly 1 GiB of RAM, and writes about 45 MiB of output.
 
 For your own consolidated EOF file and cached FISM2 daily SAV, use:
 
 ```sh
-python fism_for_eclipse.py --yd 20240408 \
+python fism2-eclipse_cli.py --yd 20240408 \
   --archive /path/to/FISM_Archive \
   --msk_fl /path/to/20240408180000_150km_alleof.nc \
   --outdir /path/to/output
@@ -198,17 +219,36 @@ Supply:
   files with `glat`, `glon`, `sza`, and wavelength variables. Masks are remaining
   irradiance fractions: 1 = unobscured, 0 = fully blocked. The telescope channel
   names are in Angstrom (`94`, `171`, etc.); `X` identifies XRT.
-- `best_primary_proxy.sav`, bundled in the package's `src/fism/input/` directory. Its 1,000 `best_primary_tag`
+- `best_primary_proxy.sav`, bundled in the package's `src/fism/cfg/` directory. Its 1,000 `best_primary_tag`
   entries assign EVE/FISM2 channels at indices 60–1059 to telescope proxies.
   This calibration is **not** downloaded from the daily FISM endpoint.
-  Relative proxy filenames in YAML resolve against the package input directory;
+  Relative proxy filenames in YAML resolve against the package cfg directory;
   an absolute path can select an alternative calibration.
 - Daily `ARCHIVE/YEAR/FISM_60sec_YYYYDDD_vNN_NN.sav`. The downloader reuses the
   latest cached version, or obtains the latest available version from LASP.
   Downloads use temporary files, validate the SAV, and publish it atomically.
 
-`best_primary_proxy_fuv.sav` is not required: the supplied branch loaded it
-but never used its values. The UV mapping follows the branch's explicit overrides.
+The UV mapping follows explicit channel overrides rather than the FUV proxy
+calibration. `src/fism/tlsm/input/best_primary_proxy_fuv.sav` is bundled for reference:
+it contains `sol_wv` (6,501 samples from 115 to 310, spaced by 0.03) and
+`best_primary_tag_fuv` (proxy IDs 1, 2, and 3). The file does not define the
+proxy IDs' channel names, so these tags are not currently applied to EOFs.
+
+#### Historical spectral conversion
+
+The older TIMED/SEE, Hinteregger reconstruction, and cross-section-based
+rebinning code is isolated in `src/fism/tlsm/`. Its functions are available from
+`fism.tlsm.lib.utils`, its scripts are in `tlsm/bin/`, and its reference data
+and INI configuration are in
+`tlsm/input/` and `tlsm/cfg/`. Install `python -m pip install -e ".[tlsm]"` to
+include its legacy download dependency. These scripts still require their own
+input spectra and target bin definitions; the historical default
+`low_bins.txt` is not bundled, so supply `--bin_file` explicitly.
+
+The supported FISM2-EOF-to-NetCDF workflow does not import these legacy
+utilities. Its configuration remains in `src/fism/cfg/`, and its required
+calibration is in `src/fism/cfg/best_primary_proxy.sav`. The satellite
+API is available at `fism.utils.estimate_fism2_eclipse_irradiance`.
 
 #### Process your own EOF masks
 
@@ -222,13 +262,13 @@ python consolidate_masks_cli.py /path/to/masks --altkm 150 --odir /path/to/combi
 Download a day without processing masks:
 
 ```sh
-python fism_for_eclipse.py --yd 2024099 --archive /path/to/FISM_Archive --download-only
+python fism2-eclipse_cli.py --yd 2024099 --archive /path/to/FISM_Archive --download-only
 ```
 
 Process a day, or select a time with `-T 1800` / `-T 18:00`:
 
 ```sh
-python fism_for_eclipse.py --yd 20240408 \
+python fism2-eclipse_cli.py --yd 20240408 \
   --archive /path/to/FISM_Archive --msk_dir /path/to/combined \
   --outdir /path/to/output
 ```
@@ -242,7 +282,7 @@ must be processed separately.
 
 After installation, the command is `fism-for-eclipse`; `python -m fism.cli`
 also works. The root script adds its adjacent `src/` directory to the import
-path, so `python /path/to/pyEclipse/fism_for_eclipse.py ...` can run directly
+path, so `python /path/to/pyEclipse/fism2-eclipse_cli.py ...` can run directly
 from any working directory when the FISM2 dependencies are available.
 Default filenames are `FISM_MASKED_YYYYMMDD_HHMMSS.nc4`; use
 `--prefix FISM2_MASKED` for the newer Downloads naming convention.

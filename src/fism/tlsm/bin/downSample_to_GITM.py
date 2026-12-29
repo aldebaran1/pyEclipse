@@ -15,10 +15,9 @@ import yaml
 
 
 _rpath_ = os.path.abspath(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-sys.path.insert(1, os.path.join(_rpath_, 'lib'))
 
 
-import utils as utl
+from fism.tlsm.lib import utils as utl
 
 
 
@@ -92,7 +91,6 @@ def main(args):
 
     fyaml = None
     if config is None or config == '' or not os.path.exists(config):
-        _rpath_ = os.path.abspath(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
         fyaml = (os.path.basename(__file__)).replace('.py', '.yml')
         fyaml = os.path.join(_rpath_, 'cfg', fyaml)
         if verb:
@@ -135,9 +133,7 @@ def main(args):
     # Restore the found best primary proxy vs wavelength
     # EUV/EVE
     best_primary_proxy = ConDict['best_primary_proxy']
-    best_primary_proxy_fuv = ConDict['best_primary_proxy_fuv']
-    bestpp = scipy.io.readsav(os.path.join(_rpath_, 'input', best_primary_proxy), python_dict=True)
-    betsFUV = scipy.io.readsav(os.path.join(_rpath_, 'input', best_primary_proxy_fuv), python_dict=True)
+    bestpp = scipy.io.readsav(os.path.join(os.path.dirname(_rpath_), 'cfg', best_primary_proxy), python_dict=True)
 
 
     # start_wv = ConvertPar(ConDict, 'start_wv', 'float', verb)
@@ -348,7 +344,7 @@ if __name__ == "__main__":
         "-C", "--config",
         help="""Configuration file""",
         required=False,
-        default=os.path.join(_rpath_, 'cfg', 'fism_for_eclipse.yml'),
+        default=os.path.join(os.path.dirname(_rpath_), 'cfg', 'fism_for_eclipse.yml'),
         type = str
     )
 

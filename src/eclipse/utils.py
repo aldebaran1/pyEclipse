@@ -103,37 +103,6 @@ def get_angles(time, glon, glat, ghgt=0):
     
     return sun_moon_separation_radian.reshape(glon.shape), sun_moon_azimuth_radian.reshape(glon.shape), moon_radius_radian.reshape(glon.shape)
 
-#def get_parallactic_angle(time, glon, glat, ghgt):
-#    
-#    def _eta(glon, glat):
-#        sun, moon = objects(time,glon,glat,ghgt)
-#        return parallactic_angle(sun.az, sun.dec, glat)
-#    
-#    def _eta_times(t):
-#        sun, moon = objects(t, glon, glat, ghgt)
-#        return parallactic_angle(sun.az, sun.dec, glat)
-#    
-#    if isinstance(glon, np.ndarray) and isinstance(time, datetime):
-#        with concurrent.futures.ThreadPoolExecutor(max_workers=50) as ex:
-#            eta_worker = np.asarray([ex.submit(_eta, glon.ravel()[i], glat.ravel()[i]) for i in range(glon.size)])
-#        
-#        eta = np.nan*np.ones(glon.ravel().size)
-#        for i in range(eta_worker.size):
-#            eta[i] = eta_worker[i].result()
-#        
-#        return eta.reshape(glon.shape)
-#    
-#    elif isinstance(time, np.ndarray):
-#        eta = np.nan*np.ones(time.size)
-#        with concurrent.futures.ThreadPoolExecutor(max_workers=50) as ex:
-#            eta_worker = np.asarray([ex.submit(_eta_times, time[i]) for i in range(time.size)])
-#        for i in range(eta_worker.size):
-#            eta[i] = eta_worker[i].result()
-#        return eta
-#    else:
-#        eta = _eta(glon, glat)
-#        return eta
-
 def get_parallactic_angle(time, glon, glat, ghgt):
     
     def _eta(glon, glat):
@@ -199,10 +168,6 @@ def horizon_mask(horizon, pixscale, selv, y0, imsdo):
 #        hmask = np.ones(imsdo.shape)
 #    print (hmask)
     return hmask
-
-#def parallactic_angle(sazm, sdec, glat):
-#    sineta = np.sin(sazm) * np.cos(np.radians(glat)) / np.cos(sdec)
-#    return -np.arcsin(sineta)
 
 def parallactic_angle(sazm, sdec, salt, glat):
     """Return signed parallactic angle via atan2(-sineta, coseta) in [-pi, pi]."""
@@ -540,17 +505,37 @@ def eof_satellite(times, glon, glat, alt_km, SDO=None, srad=1.0, wl='geo',
     instrument = instrument.upper()
     if instrument == 'XRT': 
         wl = 'X'
+    times = np.asarray(times)
+    glon = np.asarray(glon, dtype=float)
+    glat = np.asarray(glat, dtype=float)
+    alt_km = np.asarray(alt_km, dtype=float)
+
+    imsdo = None
+    row_cumsum = None
+    total_flux = None
+    if SDO is not None:
+        prefix = f'{instrument}{wl}'
+        key = next((name for name in SDO.data_vars if name.startswith(prefix)), prefix)
+        imsdo = SDO[key].values
+        total_flux = float(np.nansum(imsdo))
+        row_cumsum = np.empty((imsdo.shape[0], imsdo.shape[1] + 1), dtype=np.float64)
+        row_cumsum[:, 0] = 0.0
+        np.cumsum(np.nan_to_num(imsdo, nan=0.0), axis=1, out=row_cumsum[:, 1:])
+
     OF = np.zeros(times.size)
-    for i,T in enumerate(times):
+    for i, T in enumerate(times):
         if verbose:
             if (i+1)%10 == 0:
                 print ("Processing {}/{}".format(i+1, times.size))
         sza = get_sza(T, glon[i], glat[i], alt_km=alt_km[i])
         if sza < 95:
             if SDO is not None:
-                OF[i] = mask_sdo_ephem(T, glon[i], glat[i], alt_km[i]*1e3, SDO.x0, SDO.y0, 
-                  SDO['{}{}'.format(instrument, wl)].values, SDO.pixscale,
-                  use_parallactic_angle=use_parallactic_angle)
+                OF[i] = mask_sdo_ephem(
+                    T, glon[i], glat[i], alt_km[i]*1e3, SDO.x0, SDO.y0,
+                    imsdo, SDO.pixscale,
+                    use_parallactic_angle=use_parallactic_angle,
+                    row_cumsum=row_cumsum, total_flux=total_flux,
+                )
             else:
                 OF[i] = mask_geo_ephem(T, glon[i], glat[i], alt_km[i]*1e3, srad_fact=srad)
     return times, OF

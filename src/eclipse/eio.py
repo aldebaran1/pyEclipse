@@ -58,8 +58,25 @@ def get_filename(folder, wl, time, instrument, sn=None):
         assert isinstance(time, datetime), 'Time must be in appropraite format (str or datetime)'
         
         if instrument in ('aia', 'AIA'):
-            fnlist = np.array(glob(os.path.join(folder, '*{}a*.fits'.format(wl))))
-            if fnlist.size > 0:
+            matches = []
+            dates = []
+            for filename in sorted(glob(os.path.join(folder, '*.fits'))):
+                try:
+                    hdr = fits.getheader(filename, 1)
+                    if round(hdr['WAVELNTH']) != int(wl):
+                        continue
+                    obs = parser.parse(hdr['DATE-OBS'])
+                    if obs.tzinfo is not None:
+                        obs = obs.replace(tzinfo=None)
+                    matches.append(filename)
+                    dates.append(obs)
+                except (KeyError, IndexError, ValueError, OSError):
+                    continue
+            if matches:
+                fnlist = np.array(matches)
+                fdate_dt = np.array(dates)
+            else:
+                fnlist = np.array(glob(os.path.join(folder, '*{}a*.fits'.format(wl))))
                 names = [os.path.split(ff)[1] for ff in fnlist]
                 if len(str(wl)) == 3:
                     filedates = [n[14:27].replace('_', '-').upper() + n[27:33].replace('_', ':') for n in names]
@@ -70,23 +87,6 @@ def get_filename(folder, wl, time, instrument, sn=None):
                 else:
                     raise ValueError('Wrong wavelength argument')
                 fdate_dt = array([parser.parse(d) for d in filedates])
-            else:
-                matches = []
-                dates = []
-                for filename in sorted(glob(os.path.join(folder, '*.fits'))):
-                    try:
-                        hdr = fits.getheader(filename, 1)
-                        if round(hdr['WAVELNTH']) != int(wl):
-                            continue
-                        obs = parser.parse(hdr['DATE-OBS'])
-                        if obs.tzinfo is not None:
-                            obs = obs.replace(tzinfo=None)
-                        matches.append(filename)
-                        dates.append(obs)
-                    except (KeyError, IndexError, ValueError, OSError):
-                        continue
-                fnlist = np.array(matches)
-                fdate_dt = np.array(dates)
         elif instrument in ('eit', 'EIT'):
             wlfilt = 'efz{}*'.format(time.strftime('%Y%m%d'))
             fnlist = np.array(glob(folder + wlfilt))
@@ -104,8 +104,29 @@ def get_filename(folder, wl, time, instrument, sn=None):
             fdate_dt = fdate_dt[idr]
             fnlist = fnlist[idr]
         elif instrument.lower() == 'xrt':
-            fnlist = np.array(glob(folder + 'synop_XRT*.fits'))
-            fdate_dt = np.array([datetime.strptime(os.path.split(f)[1][9:-7], '%Y%m%d_%H%M%S') for f in fnlist])
+            matches = []
+            dates = []
+            for filename in sorted(glob(os.path.join(folder, '*.fits'))):
+                try:
+                    hdr = fits.getheader(filename, 0)
+                    if str(hdr.get('INSTRUME', '')).upper() != 'XRT':
+                        continue
+                    date_str = hdr.get('DATE_OBS') or hdr.get('DATE-OBS')
+                    if not date_str:
+                        continue
+                    obs = parser.parse(date_str)
+                    if obs.tzinfo is not None:
+                        obs = obs.replace(tzinfo=None)
+                    matches.append(filename)
+                    dates.append(obs)
+                except (KeyError, IndexError, ValueError, OSError):
+                    continue
+            if matches:
+                fnlist = np.array(matches)
+                fdate_dt = np.array(dates)
+            else:
+                fnlist = np.array(glob(os.path.join(folder, 'synop_XRT*.fits')))
+                fdate_dt = np.array([datetime.strptime(os.path.split(f)[1][9:-7], '%Y%m%d_%H%M%S') for f in fnlist])
         
         if fdate_dt.size > 1:    
             idX = abs(fdate_dt - time).argmin()
@@ -215,7 +236,10 @@ def load(folder: str = None,
             im = ndimage.median_filter(ndimage.median_filter(im, 3), 3)
         if bottom_percentile > 0:
             im[im <= np.nanpercentile(im, bottom_percentile)] = 0
-    if instrument.lower() in ('aia', 'suvi'):
+    if instrument.lower() == 'xrt':
+        im[im < xrt_treshold] = 0
+        im = ndimage.median_filter(ndimage.median_filter(im, 3), 3)
+    if instrument.lower() in ('aia', 'suvi', 'xrt'):
         if 'PC1_1' in header and 'PC2_1' in header:
             crota = np.rad2deg(np.arctan2(header['PC2_1'], header['PC1_1']))
         elif 'CROTA2' in header:
@@ -224,6 +248,15 @@ def load(folder: str = None,
             crota = float(header['CROTA'])
         else:
             crota = 0.0
+        # Account for non-zero CRVAL1/CRVAL2 (e.g. Hinode XRT points CRPIX at detector center)
+        crval1 = float(header.get('CRVAL1', 0.0) or 0.0)
+        crval2 = float(header.get('CRVAL2', 0.0) or 0.0)
+        if crval1 != 0.0 or crval2 != 0.0:
+            cdelt1 = float(header.get('CDELT1', pixel2arcsec))
+            cdelt2 = float(header.get('CDELT2', pixel2arcsec))
+            c_rad = np.deg2rad(crota)
+            imx0 = imx0 - (np.cos(c_rad) * crval1 + np.sin(c_rad) * crval2) / cdelt1
+            imy0 = imy0 - (-np.sin(c_rad) * crval1 + np.cos(c_rad) * crval2) / cdelt2
         if crota != 0.0:
             # Negative angle rotates CCW in origin='lower' to place Solar North at top.
             angle = -crota
@@ -234,9 +267,6 @@ def load(folder: str = None,
             dy = (imy0 - 1.0) - cy
             imx0 = cx + dx * np.cos(rad) + dy * np.sin(rad) + 1.0
             imy0 = cy - dx * np.sin(rad) + dy * np.cos(rad) + 1.0
-    if instrument.lower() == 'xrt':
-        im[im < xrt_treshold] = 0
-        im = ndimage.median_filter(ndimage.median_filter(im, 3), 3)
     # Construct  xarray for easier data manipulation and access
     D = xarray.Dataset({f'{instrument.upper()}{wl}': (('x', 'y'), im)})
     D.attrs['time'] = imtime

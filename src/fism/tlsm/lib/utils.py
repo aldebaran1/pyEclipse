@@ -11,7 +11,6 @@ import re
 # import urllib
 # import urllib.request
 # import shutil
-import wget
 import scipy
 import glob
 
@@ -1898,6 +1897,8 @@ def getFile(remurl, fout, key=None, usr=None):
     -------
     None
     """
+    import wget
+
     if os.path.exists(fout):
         os.remove(fout)
 
@@ -1975,7 +1976,7 @@ def getContent(remurl, key=None, usr=None, verb=0):
     # print('Passed URL: '+URL+"\n"+str(type(URL)))
 
     """
-    This function retrieves the content of a remote URL. It makes use of pycurl.
+    This function retrieves the content of a remote URL using Python wget.
 
     Parameters
     ----------
@@ -1988,6 +1989,8 @@ def getContent(remurl, key=None, usr=None, verb=0):
     -------
     content     Remote content
     """
+    import wget
+
     wcont = None
     file_name = wget.download(remurl)
     with open(file_name, 'r') as file:
@@ -2295,14 +2298,3 @@ def writeFISMNetCDF_old(outfile, indict, verb):
         print(f"       Failed to write file {outfile}")
 
     ncdf.close()
-
-
-
-
-
-
-
-
-
-
-

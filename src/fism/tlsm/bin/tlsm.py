@@ -8,10 +8,9 @@ import datetime
 
 
 _rpath_ = os.path.abspath(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-sys.path.insert(1, os.path.join(_rpath_, 'lib'))
 
 
-import utils as utl
+from fism.tlsm.lib import utils as utl
 
 
 
