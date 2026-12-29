@@ -11,6 +11,8 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
+from astropy.io import fits
+import numpy as np
 
 import download_solar_images_cli as downloader
 
@@ -115,7 +117,8 @@ def test_failed_download_keeps_cache_and_removes_partial(monkeypatch, tmp_path, 
 
 
 @pytest.mark.parametrize('backend', ['aws', 'native'])
-def test_backend_selection_ten_images_and_cache(monkeypatch, tmp_path, backend, capsys):
+@pytest.mark.parametrize('overwrite', [False, True])
+def test_backend_selection_ten_images_and_cache(monkeypatch, tmp_path, backend, overwrite, capsys):
     keys = object_keys()
     expected = keys[1:11]
     (tmp_path / Path(expected[0]).name).write_bytes(b'cached image')
@@ -137,17 +140,19 @@ def test_backend_selection_ten_images_and_cache(monkeypatch, tmp_path, backend, 
 
     run_mock = Mock(side_effect=run)
     monkeypatch.setattr(downloader, 'run', run_mock)
-    downloader.dlSun(['2024-04-08T18:00'], instrument='suvi16', wl=304, odir=str(tmp_path))
+    downloader.dlSun(['2024-04-08T18:00'], instrument='suvi16', wl=304,
+                     odir=str(tmp_path), overwrite=overwrite)
+    required = expected if overwrite else expected[1:]
     if backend == 'aws':
         listing.assert_not_called()
         native_download.assert_not_called()
-        assert copies == [f's3://noaa-goes16/{key}' for key in expected[1:]]
+        assert copies == [f's3://noaa-goes16/{key}' for key in required]
         assert 'AWS CLI' in capsys.readouterr().out
     else:
         run_mock.assert_not_called()
         listing.assert_called_once_with('noaa-goes16', 'SUVI-L1b-He303/2024/099/')
         assert [call.args for call in native_download.call_args_list] == [
-            ('noaa-goes16', key, tmp_path / Path(key).name) for key in expected[1:]
+            ('noaa-goes16', key, tmp_path / Path(key).name) for key in required
         ]
         assert 'Python HTTPS' in capsys.readouterr().out
 
@@ -189,8 +194,12 @@ def test_native_requires_ten_consecutive_images(monkeypatch, tmp_path):
     (193, 'aia.lev1_euv_12s'), (1600, 'aia.lev1_uv_24s'), (4500, 'aia.lev1_vis_1h'),
 ])
 def test_aia_jsoc_unaffected(monkeypatch, tmp_path, wavelength, series):
+    path = tmp_path / 'aia.fits'
+    image = fits.ImageHDU(np.ones((8, 8)))
+    image.header['WAVELNTH'] = wavelength
+    fits.HDUList([fits.PrimaryHDU(), image]).writeto(path)
     search = Mock(return_value=SimpleNamespace(file_num=1))
-    fetch = Mock()
+    fetch = Mock(return_value=[str(path)])
     monkeypatch.setattr(downloader.Fido, 'search', search)
     monkeypatch.setattr(downloader.Fido, 'fetch', fetch)
     detect_aws = Mock(side_effect=AssertionError('AIA does not use AWS'))

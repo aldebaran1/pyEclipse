@@ -9,6 +9,7 @@ Created on Thu Feb  7 14:21:05 2019
 
 from sunpy.net import Fido, attrs as a
 import astropy.units as u
+from astropy.io import fits
 from numpy import ndarray, array
 from typing import Union
 import numpy as np
@@ -76,12 +77,45 @@ def download_s3_file(bucket, key, destination):
     return destination
 
 
+def validate_aia_fits(filename, wavelength):
+    """Validate stored checksums and decoded AIA pixels, without a file-size cutoff."""
+    path = Path(filename)
+    try:
+        # CompImageHDU checksum methods can operate on decoded image arrays;
+        # validate checksums against the actual stored compressed binary table.
+        with fits.open(path, memmap=False, disable_image_compression=True) as stored:
+            stored.verify('exception')
+            for hdu in stored:
+                if 'CHECKSUM' in hdu.header and hdu.verify_checksum() != 1:
+                    raise ValueError('FITS CHECKSUM verification failed')
+                if 'DATASUM' in hdu.header and hdu.verify_datasum() != 1:
+                    raise ValueError('FITS DATASUM verification failed')
+        with fits.open(path, memmap=False) as hdul:
+            image = next((hdu for hdu in hdul
+                          if isinstance(hdu, (fits.PrimaryHDU, fits.ImageHDU, fits.CompImageHDU))
+                          and hdu.data is not None and hdu.data.ndim == 2), None)
+            if image is None:
+                raise ValueError('no two-dimensional FITS image found')
+            actual = image.header.get('WAVELNTH')
+            if actual is None or float(actual) != float(wavelength):
+                raise ValueError(f'expected {wavelength} A, found WAVELNTH={actual}')
+            if not np.any(np.isfinite(image.data) & (image.data > 0)):
+                raise ValueError('image contains no positive finite solar-image pixels')
+            return {'shape': image.data.shape, 'size_bytes': path.stat().st_size,
+                    'compression': getattr(image, 'compression_type', 'none'),
+                    'quality': image.header.get('QUALITY')}
+    except (OSError, ValueError, EOFError, TypeError, IndexError, fits.verify.VerifyError) as error:
+        raise ValueError(f'Unusable AIA FITS {path}: {error}. '
+                         'Use --overwrite to replace an invalid cached download.') from error
+
+
 def dlSun(tlim: Union[str, list, ndarray] = [],
           instrument: str = 'aia',
           wl: int = 193,
           odir: str = '',
           first: bool = False,
-          jsoc_email: str = ''):
+          jsoc_email: str = '',
+          overwrite: bool = False):
     
     if 'suvi' in instrument:
         satellite = instrument[4:]
@@ -150,7 +184,7 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
         backend = 'AWS CLI' if aws_cli else 'Python HTTPS'
         print(f'Downloading 10 {source} SUVI {wl}A images to {odir} using {backend}:')
         for _, _, filename in files:
-            if os.path.isfile(os.path.join(odir, os.path.basename(filename))):
+            if not overwrite and os.path.isfile(os.path.join(odir, os.path.basename(filename))):
                 continue
             if aws_cli:
                 run([aws_cli, 's3', 'cp', '--no-sign-request',
@@ -178,13 +212,29 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
                                  a.Wavelength(wl * u.angstrom))
 
     
+        if result.file_num == 0:
+            raise ValueError(f'No {instrument} {wl}A observations found for the requested time')
         if first:
             print ('Downloading to {}:'.format(odir))
-            Fido.fetch(result[0,0], path=odir)
+            downloaded = Fido.fetch(result[0,0], path=odir, overwrite=overwrite)
         else:
             print ('Downloading {} elements.... to {}:'.format(result.file_num, odir))
-            Fido.fetch(result, path=odir)
-        print ('Downloading complete.')
+            downloaded = Fido.fetch(result, path=odir, overwrite=overwrite)
+        errors = getattr(downloaded, 'errors', [])
+        if errors:
+            raise RuntimeError(f'{len(errors)} solar-image download(s) failed: {errors[0]}')
+        if not downloaded:
+            raise RuntimeError('No solar-image files were downloaded')
+        if instrument.lower() == 'aia':
+            for filename in downloaded:
+                info = validate_aia_fits(filename, wl)
+                height, width = info['shape']
+                print(f'Validated AIA {wl}A: {filename} | {width}x{height} | '
+                      f'{info["size_bytes"] / 1e6:.2f} MB | compression={info["compression"]}')
+                if info['quality'] not in (None, 0):
+                    print(f'Observation quality flags: QUALITY={info["quality"]}; '
+                          'structurally valid FITS, but inspect data quality before scientific use.')
+        print(f'Download successful: {len(downloaded)} {instrument.upper()} {wl}A file(s) in {odir}')
 
 
 def main():
@@ -195,11 +245,12 @@ def main():
     p.add_argument('-w', '--wl', help='Choose the wavelength. Default is 193A for the SDO', default = 193)
     p.add_argument('--jsoc-email', help='registered JSOC email; use direct JSOC export for AIA downloads', default='')
     p.add_argument('--first', help="download only the first image from the result list!", action='store_true')
+    p.add_argument('--overwrite', help='replace existing cached files', action='store_true')
     
     P = p.parse_args()
     
     dlSun(tlim = P.startend, instrument = P.instrument, wl=int(P.wl), odir = P.odir,
-          first = P.first, jsoc_email = P.jsoc_email)
+          first = P.first, jsoc_email = P.jsoc_email, overwrite=P.overwrite)
 
 
 if __name__ == '__main__':

@@ -94,6 +94,19 @@ tructions on http://jsoc.stanford.edu/ajax/register_email.html. The following co
 
 `python download_solar_images_cli.py 2024-04-08T18:01 2024-04-08T18:01 --wl 193 --odir test/sdo/ --jsoc-email your.name@email.com`
 
+AIA downloads are validated before success is reported: stored FITS checksums
+(when present), image decompression, wavelength, and usable pixel data are
+checked. Output includes the actual image dimensions, file size, compression,
+and any nonzero `QUALITY` flags. Quality flags need inspection but do not by
+themselves mean that a FITS file is corrupt. File size alone is not a validity
+test: Rice-compressed 94 A data and resampled images can be much smaller than
+other AIA files. Use `--overwrite` to replace an invalid cached download, for
+example:
+
+```sh
+python download_solar_images_cli.py 2026-08-12T18:00 2026-08-12T18:00 --wl 94 --odir test/sdo/ --jsoc-email your.name@email.com --overwrite
+```
+
 These level 1 image `.fits` files are annotated. We utilze *Astropy* to read `fits` files as `astropy.io.fits.open(filname.fits)` and read the important metadata from the header:
 
 `timestamp = Data.header[T_REC] `   
