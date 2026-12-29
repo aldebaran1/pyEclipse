@@ -4,10 +4,23 @@
 
 [![DOI](https://zenodo.org/badge/362197547.svg)](https://zenodo.org/badge/latestdoi/362197547)
 
-This model was supported by National Science Foundation grant AGS-13019141 and by NASA grant 80NSSC22K0324. The addition of Hinode XRT is supported by AFOSR under grant FA9550-24-1-0013.
+This model was supported by NSF AGS-13019141 and by NASA grant 80NSSC22K0324. 
+The new addiotn to the v0.2.0 release was supported by AFOSR FA9550-24-1-0013, NSF AGS-2412295, NASA grants 80NSSC24K1268 and 80NSSC19K0773.
 
 
-PyEclipse is a pythonic software framework for computing solar eclipses. The unique feature of this framework is a computation of eclipse penumbra at wavelengths captured by solar telescopes at various wavelengths. Momentarily, we interface with Virtual Solar Observatory, using SunPy library, to retrieve Solar Dynamics Observatory (SDO) Atmospheric Imaging Assembly (AIA) images at Extreme UltraViolet (EUV) Wavelengths. SDO AIA images are high-resolution (4096x4096) and high cadence (1 minute per wavelength). We can download SOHO EIT as well using SunPy interface, however, the data quality is very poor. PyEclipse has a custom interface to noaa.ncei to download GOES SUVI L1b and L2 data. Only L2 data is good enough quality for precise eclipse modeling.*[Other telescopes can be added to the package, for instance, \, GOES SXI, as long as they are provided the metadata described below]*   
+PyEclipse is a pythonic software framework for computing solar eclipses. The unique feature of this framework is a computation of eclipse penumbra at wavelengths captured by solar telescopes at various wavelengths. Momentarily, we interface with Virtual Solar Observatory, using SunPy library, to retrieve Solar Dynamics Observatory (SDO) Atmospheric Imaging Assembly (AIA) images at Extreme UltraViolet (EUV) Wavelengths. SDO AIA images are high-resolution (4096x4096) and high cadence (1 minute per wavelength). SunPy.Fido can be used to download SOHO EIT images, but the current version of this software is not optimized to deal with EIT's poor SNR images. We instead prefer GOES SUVI L1b images that are downloaded from the new NOAA NCEI AWS S3 bucket. Additional processing is included that genreates better "proxy L2" SUVI images with imporved SNR. Hinode XRT reader is supported, however, the XRT composite images can be acquired manually by reaching out to Harvard CfA, POC is Katherine Reeves.
+[Other telescopes can be added to the package, for instance, \, GOES SXI, as long as they are provided the metadata described below]*   
+
+### How To Cite
+
+For the use of software:
+`Sebastijan Mrak. (2026). aldebaran1/pyEclipse: v0.2.0 (Version v0.2.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.7044996`
+For refernce to eclipse masks:
+`Mrak, S., Zhu, Q., Deng, Y., Dammasch, I. E., Dominique, M., Hairston, M. R., Nishimura, Y., & Semeter, J. (2022). Modeling Solar Eclipses at Extreme Ultra Violet Wavelengths and the Effects of Nonuniform Eclipse Shadow on the Ionosphere-Thermosphere system. Journal of Geophysical Research: Space Physics, e2022JA031058. https://doi.org/10.1029/2022JA031058`
+For reference to FISM2-Eclipse Irradiance:
+`Mrak, S., Aryal, S., Cantrall, C. E., Chamberlin, P. C., Evans, J. S., & Eastes, R. W. (2026). Quantifying the 14 October 2023 Solar Eclipse Impacts on the Thermospheric Column O/N 2 Observations. Journal of Geophysical Research: Space Physics, 131(12). https://doi.org/10.1029/2026JA035562`
+
+### Input data
 
 SDO AIA EUV telescope images coronal (and chromosphere) emissions at: 
 - 94A (Angstrom, 10 A = 1 nm)
@@ -18,7 +31,8 @@ SDO AIA EUV telescope images coronal (and chromosphere) emissions at:
 - 304A
 - 335A    
 - 1600 A (continuum line from the photosphere/transition region)
-For more information about these coronal lines refer to Lemen et al (2012) [a]. The original works used NOVAS Fortran routines developed by Douglas Drob (NRL). The results wee published in Geophysical Research Letters [b,c,d]. This software framework is purely Pythonic, all NOVAS Fortran routines are re-written in Python. The 2-D maps take a long time to compute, so the tedious *for*-loops are parallelized with `concurrent.futures.ThreadPoolExecutor()`. Running more scripts in parallel will jam your CPUs [Just saying].
+- 1700 A (continuum line from the photosphere/transition region)
+For more information about these coronal lines refer to [1]. The original works used NOVAS Fortran routines developed by Douglas Drob (NRL). The results wee published in Geophysical Research Letters [2,3,4]. This software framework is purely Pythonic, all NOVAS Fortran routines are re-written in Python. The 2-D maps take a long time to compute, so the tedious *for*-loops are parallelized with `concurrent.futures.ThreadPoolExecutor()`.
 
 GOES-R SUVI telescope images coronal emissions at:
 - 94A
@@ -101,7 +115,7 @@ Import the functionalities in your python codes as
 
 ### Eclipse -- Observer's Point of View:
 
-Compute the visual eclipse transion for an observer's geolocation: *glon, glat, galt*. The Eclipse POV can be computed using SDO AIA images or assuming a uniform Sun with adjustable solar radii. POV Eclipse images are computed in a horizontal coordinate systems, also known as Altitude/azimute system. In this orientation, obserers pespectice is fixed in time and geolocation causing apparent roration of the Sun due to an (changing) angle between observer's zenith and Sun's north. This sngle is known as the parallactic angle. The parallactic angle was verificated against Peater Meadows routine and software *Helio*[1].  
+Compute the visual eclipse transion for an observer's geolocation: *glon, glat, galt*. The Eclipse POV can be computed using SDO AIA images or assuming a uniform Sun with adjustable solar radii. POV Eclipse images are computed in a horizontal coordinate systems, also known as Altitude/azimute system. In this orientation, obserers pespectice is fixed in time and geolocation causing apparent roration of the Sun due to an (changing) angle between observer's zenith and Sun's north. This sngle is known as the parallactic angle. The parallactic angle was verificated against Peater Meadows routine and software *Helio*[5].  
 
 `python eclipse_pov_animation.py 2017-8-21T16:00 2017-8-21T20:00 -100 40.7 0 --dt 5 --wl 171 --odir /path/to/your/directory/pov/ --animation`
 `--animation` creates an MP4 file using `eclipse_mask_animpation.py` and OpenCV (`python -m pip install -e ".[video]"`).
@@ -345,12 +359,8 @@ from the repository root to produce and validate
 ### References
 All details are available in the following associated paper. Please cite this software and methodology as:
 
-Mrak, S., Zhu, Q., Deng, Y., Dammasch, I. E., Dominique, M., Hairston, M. R., Nishimura, Y., & Semeter, J. (2022). Modeling Solar Eclipses at Extreme Ultra Violet Wavelengths and the Effects of Nonuniform Eclipse Shadow on the Ionosphere-Thermosphere system. Journal of Geophysical Research: Space Physics, e2022JA031058. https://doi.org/10.1029/2022JA031058
-
-
-[a] Lemen et al. (2012), Doi:10.1007/s11207-011-9776-8     
-[b] Huba nd Drob (2017), Doi:10.1002/2017GL073549    
-[c] Mrak et al. (2018), Doi:10.1029/2017GL076771     
-[d] Hairston et al. (2018), Doi:10.1029/2018GL077381    
-[1] https://www.petermeadows.com/html/parallactic.html    
-[2] https://github.com/aldebaran1/pyEclipse/py-lapse.git
+[1] Lemen et al. (2012), Doi:10.1007/s11207-011-9776-8     
+[2] Huba nd Drob (2017), Doi:10.1002/2017GL073549    
+[3] Mrak et al. (2018), Doi:10.1029/2017GL076771     
+[4] Hairston et al. (2018), Doi:10.1029/2018GL077381    
+[5] https://www.petermeadows.com/html/parallactic.html    
