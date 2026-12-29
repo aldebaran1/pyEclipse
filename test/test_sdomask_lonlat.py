@@ -52,7 +52,8 @@ def main():
         subprocess.run([
             sys.executable, str(ROOT / 'mask_lonlat_cli.py'),
             TIMESTAMP, TIMESTAMP, str(OUT_DIR),
-            '--sdodir', str(SDO_DIR),
+            '--imdir', str(SDO_DIR),
+            '--imtime', TIMESTAMP,
             '--wl', str(WL),
             '--instrument', 'aia',
             '--altkm', str(ALT_KM),

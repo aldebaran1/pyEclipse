@@ -14,6 +14,8 @@ from datetime import datetime
 import numpy as np
 import concurrent.futures
 from argparse import ArgumentParser
+from importlib.resources import files
+from pathlib import Path
 
 _WORKER_ROW_CUMSUM = None
 _WORKER_TOTAL = 0.0
@@ -127,7 +129,7 @@ def _run_geo(times, odir, glon, glat, glon_grid, glat_grid, alt_km, ghgt, srad_f
 def main(startend, odir, tsdo=None, glonlim=[-180,180], glatlim=[-90,90], alt_km=0, 
          wl=193, dlon=1, dlat=1, dt=10, j=1,
          aiafolder=None, instrument='aia', parallactic_angle=False, sn=None,
-         srad_fact=1.0
+         srad_fact=1.0, config_path=None
          ):
     """
     Compute 2-D longitude/latitude eclipse occultation factor masks.
@@ -157,16 +159,18 @@ def main(startend, odir, tsdo=None, glonlim=[-180,180], glatlim=[-90,90], alt_km
         return
 
     if aiafolder is None:
-        try:
-            print (os.path.join(os.getcwd(), 'cfg', 'cfg.yaml'))
-            stream = yaml.load(open(os.path.join(os.getcwd(), 'cfg', 'cfg.yaml'), 'r'), Loader=yaml.SafeLoader)
-            aiafolder= stream.get('sdofolder')
-        except BaseException as e:
-            raise(e)
-        print (aiafolder)
-        if aiafolder is None or (not os.path.exists(aiafolder)):
-                aiafolder = input("Type valid path to the solar image folder:\n")
-    assert os.path.exists(aiafolder), "Solar image folder doesn't exist"
+        cfg_path = (Path(config_path).expanduser() if config_path is not None else
+                    files('fism').joinpath('cfg', 'fism_for_eclipse.yml'))
+        with cfg_path.open('r', encoding='utf-8') as stream:
+            config = yaml.safe_load(stream) or {}
+        aiafolder = config.get('defaults', {}).get('sdofolder')
+        if not aiafolder:
+            raise ValueError(f'Solar-image mode requires --imdir or '
+                             f'defaults.sdofolder in {cfg_path}. '
+                             'For geometric masks, use --wl geo.')
+    aiafolder = os.path.expanduser(os.fspath(aiafolder))
+    if not os.path.exists(aiafolder):
+        raise FileNotFoundError(f'Solar image path does not exist: {aiafolder}')
 
     if tsdo is None:
         tsdo = startend[0]
@@ -183,7 +187,7 @@ def main(startend, odir, tsdo=None, glonlim=[-180,180], glatlim=[-90,90], alt_km
     row_cumsum[:, 0] = 0.0
     np.cumsum(np.nan_to_num(image, nan=0.0), axis=1, out=row_cumsum[:, 1:])
     critical_distance = imres/2 + imres*1.414
-    print (SUN)
+    # print (SUN)
     for it,T in enumerate(times):
         save_fn = os.path.join(odir, "{}_{}km_{}_{}.nc".format(T.strftime("%Y%m%d%H%M%S"), int(alt_km), wl, int(parallactic_angle)))
         if not os.path.exists(save_fn):
@@ -249,8 +253,9 @@ if __name__ == '__main__':
     p.add_argument('--glat', help='start and end GLAT, Default=-90 90', nargs=2, default=[-90, 90], type=float)
     p.add_argument('--dlon', help='GLON spacing, Default=1', type=float, default=1)
     p.add_argument('--dlat', help='GLAT spacing, Default=1', type=float, default=1)
-    p.add_argument('--tsdo', '--timg', dest='tsdo', help='Timestamp for the solar image', default=None)
-    p.add_argument('--sdodir', '--imdir', dest='sdodir', help='Folder containing solar FITS images (not needed for geo mode)', default=None)
+    p.add_argument('--imtime', help='Timestamp for the solar image', default=None)
+    p.add_argument('--imdir', help='Folder containing solar FITS images (not needed for geo mode)', default=None)
+    p.add_argument('-C', '--config', help='YAML with defaults.sdofolder; defaults to the installed fism/cfg/fism_for_eclipse.yml', default=None)
     p.add_argument('-w', '--wl', help='Wavelength in Angstrom (e.g. 193, 304) or "geo" for geometric approximation. Default=193', default='193', type=str)
     p.add_argument('--altkm', help='altitude in km', default=350, type=int)
     p.add_argument('--sn', help='GOES satellite number (optional for SUVI)', default=None, type=int)
@@ -261,8 +266,11 @@ if __name__ == '__main__':
     
     P = p.parse_args()
     
-    main(P.startend, odir=P.odir, dt=P.tres, tsdo=P.tsdo,
-         glonlim=P.glon, glatlim=P.glat, dlon=P.dlon, dlat=P.dlat,
-         wl=P.wl, alt_km=P.altkm, aiafolder=P.sdodir, j=P.proc,
-         instrument=P.instrument, sn=P.sn, parallactic_angle=P.eta,
-         srad_fact=P.sunradii)
+    try:
+        main(P.startend, odir=P.odir, dt=P.tres, tsdo=P.imtime,
+             glonlim=P.glon, glatlim=P.glat, dlon=P.dlon, dlat=P.dlat,
+             wl=P.wl, alt_km=P.altkm, aiafolder=P.imdir, j=P.proc,
+             instrument=P.instrument, sn=P.sn, parallactic_angle=P.eta,
+             srad_fact=P.sunradii, config_path=P.config)
+    except (OSError, ValueError) as error:
+        p.error(str(error))

@@ -148,7 +148,14 @@ Compute a 2D eclipse mask at 18:00UT on 21 August 2017 using a 211A AIA image in
 `python mask_lonlat_cli.py 2017-8-21T18:00 2017-8-21T18:01 /path/to/output/aiamask/ --imdir /path/to/sdoaia/ --dlon 1 --dlat 1 --wl 211 --altkm 125`
 `--dlon, --dlat` arguments set lon and lat resolution in degrees (floats supported).
 `--tres` sets the time resolution in minutes between *time1* and *time2*.
-`--imdir` (or `--sdodir`) specifies the directory containing the solar FITS images.
+`--imdir` specifies the directory containing the solar FITS images.
+`--imtime` selects the solar-image timestamp independently of the mask times;
+if omitted, it defaults to the first mask timestamp.
+If omitted, `mask_lonlat_cli.py` reads `defaults.sdofolder` from the installed
+`src/fism/cfg/fism_for_eclipse.yml`, independently of the working directory.
+Set it to an absolute solar-image path, or select your own YAML with `--config`.
+The bundled value is unset, so image mode requires a configured path or
+`--imdir`. Geometric mode does not read this configuration.
 
 For a geometrically symmetric eclipse mask:
 `python mask_lonlat_cli.py 2017-8-21T18:00 2017-8-21T18:01 /path/to/output/geomask/ --wl geo --dlon 1 --dlat 1 --sunradii 1.15 --altkm 125`    

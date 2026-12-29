@@ -1,6 +1,8 @@
 # Bin start/end entries are paired; do not sort the two arrays independently.
 # GITM bins use nm; WACCMX and TLSM bins use Angstrom.
 defaults:
+  # Optional default for mask_lonlat_cli.py; --imdir overrides this path.
+  sdofolder: null
   archive: "./FISM_Archive"
   rootdir: "."
   rootURL: 'https://lasp.colorado.edu/eve/data_access/eve_data/fism/flare_hr_data/'
