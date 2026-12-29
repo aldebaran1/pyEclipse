@@ -258,8 +258,10 @@ def get_EOF(sr, mr, mx0, my0):
         d1 = (r1**2 - r2**2 + d**2) / (2*d)
         d2 = d - d1
         
-        A = ( r1**2 * np.arccos(d1/r1) - (d1 * np.sqrt(r1**2 - d1**2)) ) + \
-            ( r2**2 * np.arccos(d2/r2) - (d2 * np.sqrt(r2**2 - d2**2)) )
+        # Near non-overlap, invalid intermediates use the existing A > 0 fallback.
+        with np.errstate(invalid='ignore'):
+            A = ( r1**2 * np.arccos(d1/r1) - (d1 * np.sqrt(r1**2 - d1**2)) ) + \
+                ( r2**2 * np.arccos(d2/r2) - (d2 * np.sqrt(r2**2 - d2**2)) )
 
         of = 1 - (A / (np.pi * sr**2)) if A > 0 else 1
     
