@@ -36,7 +36,7 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
     
     if len(tlim) == 1:
         if instrument in ('aia', 'suvi'):
-            tlim_dt = [parser.parse(tlim[0]), parser.parse(tlim[0])+timedelta(hours=1)]
+            tlim_dt = [parser.parse(tlim[0]), parser.parse(tlim[0])+timedelta(minutes=1)]
         else:
             tlim_dt = [parser.parse(tlim[0])-timedelta(hours=parser.parse(tlim[0]).hour), parser.parse(tlim[0])+timedelta(hours=24-parser.parse(tlim[0]).hour)]
         
