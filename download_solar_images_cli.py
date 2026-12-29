@@ -158,6 +158,7 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
             else:
                 download_s3_file(f'noaa-goes{satellite_number}', filename,
                                  Path(odir) / os.path.basename(filename))
+        print(f'Download successful: 10 {source} SUVI {wl}A images available in {odir}')
     else:
         if instrument == 'aia' and jsoc_email:
             if wl == 4500:
