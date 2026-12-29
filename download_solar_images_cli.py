@@ -8,17 +8,14 @@ Created on Thu Feb  7 14:21:05 2019
 """
 
 from sunpy.net import Fido, attrs as a
-#from sunpy.net.vso import attrs as vso_attrs
 import astropy.units as u
 from numpy import ndarray, array
 from typing import Union
-#from pathlib import Path
 import numpy as np
 import os
 import re
 from argparse import ArgumentParser
 from subprocess import call, run
-#odir = os.getcwd() + '/aia/'
 from dateutil import parser
 from datetime import datetime, timedelta
 
@@ -109,11 +106,9 @@ def dlSun(tlim: Union[str, list, ndarray] = [],
     
         if first:
             print ('Downloading to {}:'.format(odir))
-            print (result[0,0])
             Fido.fetch(result[0,0], path=odir)
         else:
             print ('Downloading {} elements.... to {}:'.format(result.file_num, odir))
-            print (result)
             Fido.fetch(result, path=odir)
         print ('Downloading complete.')
 
@@ -136,9 +131,3 @@ def main():
 if __name__ == '__main__':
     main()
 
-#
-#tlim = ['2017/08/21 17:00', '2017/08/21 17:01']
-#instrument = 'aia'
-#wl = 193
-#odir = os.path.join(os.getcwd(),'aia', "")
-#dlSun(tlim = tlim, instrument=instrument, wl=wl, odir=odir)
